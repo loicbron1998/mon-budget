@@ -1,5 +1,5 @@
 // Mon Budget : fonctionne hors ligne. Les cours (API) passent toujours par le réseau.
-const CACHE='monbudget-v8';
+const CACHE='monbudget-v9';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)));self.skipWaiting();});

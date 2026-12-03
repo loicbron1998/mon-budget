@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='50';
+const APP_VER='51';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -1176,7 +1176,8 @@ function wP3(m,c){
 }
 function wCrypto(m,c){
   const P=CAT_COLORS();
-  m.insertAdjacentHTML('beforeend',sumCard('--c4','coin','Crypto',money(c.cryVal),`Investi ${money(c.cryCost)} · ${pill((c.cryVal/c.cryCost-1)*100)} · ${fmt(c.cryVal/c.gross*100,1)} % du patrimoine${planLine('Crypto')}`));
+  m.insertAdjacentHTML('beforeend',sumCard('--c4','coin','Crypto',money(c.cryVal),`Investi ${money(c.cryCost)} · ${pill((c.cryVal/c.cryCost-1)*100)} · ${fmt(c.cryVal/c.gross*100,1)} % du patrimoine${planLine('Crypto')}<br><button class="link" id="cryInv">✏️ Corriger le montant investi</button>`));
+  m.querySelector('#cryInv').onclick=cryInvSheet;
   m.appendChild(evoCard('crypto',c.cryVal,'--c4'));
   const own=r=>+r.qty>0||+r.valueInit>0;
   const items=D.cryptos.map((r,i)=>!(+r.qty>0)&&+r.valueInit>0?({idx:i,name:r.name,sub:'quantité calculée au prochain chargement des cours',value:+r.valueInit,perf:null,color:P[(i+3)%8]}):({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>own(D.cryptos[x.idx])).sort((a,b)=>b.value-a.value);
@@ -1184,6 +1185,10 @@ function wCrypto(m,c){
   if(items.filter(x=>x.value>0).length>1) m.appendChild(donutCard('Répartition',items.filter(x=>x.value>0).map(x=>({label:x.name,value:x.value,color:x.color})),money(c.cryVal),'total'));
   m.appendChild(section('Mes cryptos',items.length?posList(items,'Crypto'):'<p class="note" style="margin:0">Aucune crypto détenue pour l\'instant.</p>'));
   m.appendChild(favCard('Favoris · cours actuels',cfav,'Crypto','+ Suivre une crypto'));
+}
+function cryInvSheet(){
+  openSheet({title:'Montant investi en crypto',type:'Crypto',fields:(t,v)=>{ if(!v._l){ v.tot=+D.cryDeposited>0?String(Math.round(+D.cryDeposited*100)/100):''; v._l=true; } return [{k:'tot',label:'Total investi en crypto (tous tes achats)',type:'money',req:true}]; },
+    save:(t,v)=>{ D.cryDeposited=num(v.tot); save(); render(); const c=calc(); return 'Crypto : investi '+money(c.cryCost); }});
 }
 function wAssets(m,c){
   const P=CAT_COLORS();
@@ -1597,7 +1602,7 @@ function soldeSheet(){
   openSheet({title:'Solde actuel',type:'3e pilier',types:null,
     fields:(t,v)=>{ if(!v.acc) v.acc=accs[0].l; const a=accs.find(x=>x.l===v.acc)||accs[0], h=a.h;
       const acc={k:'acc',label:'Compte ou placement',type:'select',options:accs.map(x=>x.l),rebuildOnChange:true};
-      if(a.k==='CryTot'){ if(v._pa!==v.acc){ v.tot=+D.cryDeposited>0?r2(+D.cryDeposited):''; v._pa=v.acc; } return [acc,{k:'tot',label:'Montant total investi en crypto (tous tes achats)',type:'money',req:true}]; }
+      if(a.k==='CryTot'){ if(v._pa!==v.acc){ v.tot=+D.cryDeposited>0?String(Math.round(+D.cryDeposited*100)/100):''; v._pa=v.acc; } return [acc,{k:'tot',label:'Montant total investi en crypto (tous tes achats)',type:'money',req:true}]; }
       if(a.k==='ETF'||a.k==='Crypto'){ const cur=a.k==='ETF'?h.currency||'CHF':D.settings.currency, q=+h.qty||0;
         if(v._pa!==v.acc){ v.qty=q?String(q):''; v.val=q&&+h.price?r2(q*h.price):''; v.inv=q&&+h.buyPrice?r2(q*h.buyPrice):''; v._pa=v.acc; }
         return [acc,{k:'qty',label:a.k==='ETF'?'Nombre de parts détenues':'Quantité détenue',type:'number',req:true},
@@ -2435,7 +2440,7 @@ function viewSettings(m){
   m.appendChild(card(ico('wallet',18)+' Données',io,`<p class="note">${cloudRef?'Dans l\'aperçu Claude, tes données sont aussi gardées dans ton espace privé Claude.':'Tes données restent uniquement dans ce navigateur, sur cet appareil. Si tu vides le navigateur ou changes de téléphone, elles disparaissent.'} Les clés API et le mot de passe ne sont jamais dans la sauvegarde.</p><p class="note"><b>Sauvegarder</b> télécharge un fichier avec tous tes chiffres. <b>Restaurer</b> le recharge (par ex. sur un nouveau téléphone). Dernière sauvegarde : <b>${D.lastBackup?new Date(D.lastBackup).toLocaleDateString('fr-CH'):'jamais'}</b>.</p>`));
   m.insertAdjacentHTML('beforeend',`<p class="note" style="text-align:center;margin:8px 0 24px">Mon Budget · version ${APP_VER}</p>`);
   $('#exp').onclick=()=>exportBackup();
-  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); setTimeout(()=>refreshPrices({silent:true}),400); }catch(err){ toast('Fichier invalide'); } }); };
+  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; FIRST_RUN=false; hideWelcome(); Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); setTimeout(()=>refreshPrices({silent:true}),400); }catch(err){ toast('Fichier invalide'); } }); };
   $('#pxHist').onclick=async()=>{ toast('Récupération des cours passés…'); await fetchPriceHistory(false); save(); render(); };
   $('#clrHist').onclick=()=>{ D.history=D.history.filter(h=>!h.demo); D.tx=D.tx.filter(t=>!t.demo); D.demoHistory=true; save(); render(); toast('Exemples effacés'); };
   $('#reset').onclick=e=>{ const b=e.currentTarget; if(!b._armed){ b._armed=true; b.textContent='Touche encore pour tout effacer'; setTimeout(()=>{ b._armed=false; b.textContent='Tout effacer sur cet appareil'; },4000); return; }
