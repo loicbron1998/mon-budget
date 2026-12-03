@@ -534,7 +534,9 @@ const SAMPLE = {
 function emptyData(){ const d=structuredClone(SAMPLE); ['income','savings','etfs','pillar3','cryptos','assets','liabilities','expenses','extra','plans','taxes','tx','watch','history','trades','incomeTx'].forEach(k=>d[k]=[]); d.demoHistory=true; d._v8cry=true; return d; }
 let FIRST_RUN=false;
 let D = load();
-function load(){ try{ const s=localStorage.getItem(KEY); if(s){ const d=JSON.parse(s); return merge(structuredClone(SAMPLE),d);} }catch(e){} FIRST_RUN=true; return emptyData(); }
+function looksLikeSample(d){ return [...(d.etfs||[]),...(d.pillar3||[]),...(d.plans||[])].some(x=>/\(exemple\)/.test(x.name||x.provider||x.ref||'')); }
+function flagSample(d){ if(d&&!d.isDemo&&looksLikeSample(d)){ d.isDemo=true; } return d; }
+function load(){ try{ const s=localStorage.getItem(KEY); if(s){ const d=JSON.parse(s); return flagSample(merge(structuredClone(SAMPLE),d));} }catch(e){} FIRST_RUN=true; return emptyData(); }
 function merge(base,d){
   // v1 → v2 : remplace les ETF d'exemple de la v1 par les tiens, ajoute le dépositaire
   if(Array.isArray(d.etfs) && d.etfs.map(e=>e.symbol).join()==='VWRL,CHSPI,CSPX') delete d.etfs;
@@ -612,7 +614,7 @@ async function initCloud(){
     setSync('Chargement…');
     const snap=await ref.get();
     if(snap.exists){ const keep={}; LOCAL_ONLY.forEach(k=>keep[k]=D.settings[k]);
-      D=merge(structuredClone(SAMPLE),JSON.parse(snap.data().data)); Object.assign(D.settings,keep);
+      D=flagSample(merge(structuredClone(SAMPLE),JSON.parse(snap.data().data))); Object.assign(D.settings,keep);
       FIRST_RUN=false; hideWelcome(); try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} render(); }
     cloudRef=ref; setSync('Synchronisé');
     if(!snap.exists&&!FIRST_RUN&&!D.isDemo){ cloudDirty=true; flushCloud(); }
