@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Mon Budget</title>
+<meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#5b5bf6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Mon Budget">
@@ -310,15 +311,43 @@ nav button.active svg{animation:pop .4s var(--ease)}
 .kgrid.fold>.kt:nth-child(n+5){display:none}
 .salfoot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding:12px 14px;border-radius:16px;font-size:14px}
 .salfoot.ok{background:color-mix(in srgb,var(--pos) 12%,transparent);color:var(--pos)}.salfoot.ko{background:color-mix(in srgb,var(--neg) 12%,transparent);color:var(--neg)}
+#welcome{position:fixed;inset:0;z-index:25;background:radial-gradient(120% 80% at 80% 0%,color-mix(in srgb,var(--g2) 30%,var(--bg)),var(--bg) 60%);display:flex;align-items:center;justify-content:center;padding:24px}
+.wbox{width:100%;max-width:380px;text-align:center;display:flex;flex-direction:column;gap:12px;animation:rise .6s var(--ease) both}
+.wlogo{width:72px;height:72px;border-radius:22px;margin:0 auto 6px;background:linear-gradient(135deg,var(--g1),var(--g2) 60%,var(--g3));box-shadow:0 14px 34px color-mix(in srgb,var(--g2) 45%,transparent)}
+.wbox h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.04em}.wbox>p{margin:0 0 10px;color:var(--muted)}
+.wbig{display:block;padding:15px;font-size:16px;border-radius:16px;text-align:center;cursor:pointer}
+.wbox .link{justify-content:center;margin-top:4px}
+.demob{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:16px;background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--text);font-size:13.5px}
+html,body{overscroll-behavior-y:contain}
+#ptr{position:fixed;top:calc(58px + env(safe-area-inset-top));left:50%;z-index:9;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--accent);display:grid;place-items:center;box-shadow:var(--shadow);opacity:0;transform:translate(-50%,0);transition:transform .35s var(--ease),opacity .25s;pointer-events:none}
+#ptr.ready{color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2))}
+#ptr.spin{opacity:1!important;color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2))}#ptr.spin svg{animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#lock{background:radial-gradient(120% 80% at 80% 0%,color-mix(in srgb,var(--g2) 30%,var(--bg)),var(--bg) 60%)}
+#lock .card{border-radius:26px;padding:24px;text-align:center}
+#lock .card::before{content:'';display:block;width:60px;height:60px;border-radius:18px;margin:0 auto 12px;background:linear-gradient(135deg,var(--g1),var(--g2) 60%,var(--g3))}
+#lock label.f{text-align:left}#lock input{font-size:18px!important;padding:12px!important;border-radius:14px!important}
+#lock .row{flex-direction:column;align-items:stretch}#lock .btn{padding:13px;font-size:16px}
+.shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
 <body>
+<div id="ptr" aria-hidden="true"></div>
+<div id="welcome" class="hidden"><div class="wbox">
+  <div class="wlogo"></div>
+  <h1>Mon Budget</h1>
+  <p>Application de budget personnelle.<br>Aucune donnée n'est enregistrée sur cet appareil.</p>
+  <button class="btn wbig" id="wStart">Commencer avec mes chiffres</button>
+  <label class="btn ghost wbig">Importer une sauvegarde<input type="file" id="wImp" accept=".json" hidden></label>
+  <button class="link" id="wDemo">Voir une démo avec des chiffres fictifs</button>
+  <p class="note">Tes chiffres restent uniquement sur ton appareil. Aucun identifiant bancaire.</p>
+</div></div>
 <div id="lock" class="hidden">
   <div class="card">
-    <h2 id="lockTitle">Connexion</h2>
-    <p class="note" id="lockHelp">Entrez votre mot de passe.</p>
+    <h2 id="lockTitle">Mon Budget</h2>
+    <p class="note" id="lockHelp">Entre ton mot de passe pour ouvrir l'app.</p>
     <label class="f">Mot de passe<input type="password" id="lockPwd" autocomplete="current-password"></label>
     <div class="row" style="margin-top:10px"><button class="btn" id="lockBtn">Entrer</button><span id="lockErr" class="neg note"></span></div>
   </div>
@@ -327,7 +356,7 @@ nav button.active svg{animation:pop .4s var(--ease)}
 <header>
   <div class="brand"><span class="logo"></span><h1>Mon Budget</h1><span id="sync" class="note"></span></div>
   <button class="ib" id="hideBtn" title="Masquer les montants" aria-label="Masquer les montants"></button>
-  <button class="ib" id="refreshBtn" title="Actualiser les cours" aria-label="Actualiser les cours"></button>
+  <button class="ib hidden" id="refreshBtn" title="Actualiser les cours" aria-label="Actualiser les cours"></button>
   <button class="ib" id="lockNow" title="Verrouiller" aria-label="Verrouiller"></button>
   <button class="ib" id="gearBtn" title="Réglages" aria-label="Réglages"></button>
 </header>
@@ -344,24 +373,23 @@ const KEY='monbudget.v1';
 const CRYPTO_IDS={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',solana:'solana',sol:'solana',chainlink:'chainlink',link:'chainlink',ondo:'ondo-finance',tao:'bittensor',bittensor:'bittensor',gram:'gram'};
 function NEW_CRYPTOS(){ return [['Solana','solana'],['Chainlink','chainlink'],['Ondo','ondo-finance'],['Bittensor (TAO)','bittensor'],['GRAM','gram']].map(([name,cgId])=>({name,cgId,qty:0,buyPrice:0,price:0,updated:''})); }
 const SAMPLE = {
-  settings:{ currency:'CHF', cgKey:'', tdKey:'', eodKey:'', retEtf:6, retCrypto:8, retSavings:0.8, retP3:2.5, inflation:1, horizon:25, emergencyTarget:6, p3Cap:7258, theme:'auto', pwdHash:'' },
+  settings:{ currency:'CHF', cgKey:'', tdKey:'', eodKey:'', retEtf:6, retCrypto:8, retSavings:0.8, retP3:2.5, inflation:1, horizon:25, emergencyTarget:6, p3Cap:7258, theme:'auto', pwdHash:'', lockAfter:1 },
   income:[ {label:'Salaire net', amount:6800}, {label:'13e salaire (lissé)', amount:560} ],
   savings:[
     {name:'Compte épargne', bank:'Banque A', balance:18500, rate:0.6},
     {name:'Fonds d\'urgence', bank:'Banque B', balance:12000, rate:0.9}
   ],
   etfs:[
-    {name:'Vanguard S&P 500 UCITS ETF (USD) Acc', isin:'IE00BFMXXD54', symbol:'VUAA', exchange:'LSE', currency:'USD', holder:'App bancaire', qty:50, buyPrice:95, price:120, updated:''},
-    {name:'Amundi MSCI Semiconductors ESG Screened UCITS ETF Acc', isin:'LU1900066033', symbol:'CHIP', exchange:'SIX', currency:'USD', holder:'App bancaire', qty:30, buyPrice:40, price:55, updated:''}
+    {name:'ETF Monde (exemple)', isin:'', symbol:'SWDA', exchange:'LSE', currency:'USD', holder:'Banque', qty:50, buyPrice:95, price:120, updated:''},
+    {name:'ETF Suisse (exemple)', isin:'', symbol:'CHSPI', exchange:'SIX', currency:'CHF', holder:'Banque', qty:12, buyPrice:140, price:165, updated:''}
   ],
   pillar3:[
-    {provider:'Ma banque', type:'3a banque', balance:24600, ytd:3858},
-    {provider:'Mon assurance', type:'3a assurance', balance:9800, ytd:3000}
+    {provider:'Banque 3a (exemple)', type:'3a banque', balance:24600, ytd:3858},
+    {provider:'Assurance 3a (exemple)', type:'3a assurance', balance:9800, ytd:3000}
   ],
   cryptos:[
     {name:'Bitcoin', cgId:'bitcoin', qty:0.12, buyPrice:42000, price:78000, updated:''},
-    {name:'Ethereum', cgId:'ethereum', qty:1.5, buyPrice:2100, price:2900, updated:''},
-    ...NEW_CRYPTOS()
+    {name:'Ethereum', cgId:'ethereum', qty:1.5, buyPrice:2100, price:2900, updated:''}
   ],
   assets:[ {name:'Voiture', category:'Véhicule', value:14000}, {name:'Compte courant', category:'Liquidités', value:4200} ],
   liabilities:[ {name:'Leasing voiture', value:6500} ],
@@ -378,9 +406,9 @@ const SAMPLE = {
     {label:'Ordinateur', date:'2026-10-02', amount:1600, category:'Équipement'}
   ],
   plans:[
-    {kind:'ETF', ref:'Vanguard S&P 500 UCITS ETF (USD) Acc', amount:500, active:true},
-    {kind:'ETF', ref:'Amundi MSCI Semiconductors ESG Screened UCITS ETF Acc', amount:150, active:true},
-    {kind:'3e pilier', ref:'Ma banque', amount:400, active:true},
+    {kind:'ETF', ref:'ETF Monde (exemple)', amount:500, active:true},
+    {kind:'ETF', ref:'ETF Suisse (exemple)', amount:150, active:true},
+    {kind:'3e pilier', ref:'Banque 3a (exemple)', amount:400, active:true},
     {kind:'Crypto', ref:'Bitcoin', amount:100, active:true},
     {kind:'Épargne', ref:'Compte épargne', amount:300, active:true}
   ],
@@ -393,8 +421,10 @@ const SAMPLE = {
   watch:[],
   history:[]
 };
+function emptyData(){ const d=structuredClone(SAMPLE); ['income','savings','etfs','pillar3','cryptos','assets','liabilities','expenses','extra','plans','taxes','tx','watch','history'].forEach(k=>d[k]=[]); d.demoHistory=true; d._v8cry=true; return d; }
+let FIRST_RUN=false;
 let D = load();
-function load(){ try{ const s=localStorage.getItem(KEY); if(s){ const d=JSON.parse(s); return merge(structuredClone(SAMPLE),d);} }catch(e){} return structuredClone(SAMPLE); }
+function load(){ try{ const s=localStorage.getItem(KEY); if(s){ const d=JSON.parse(s); return merge(structuredClone(SAMPLE),d);} }catch(e){} FIRST_RUN=true; return emptyData(); }
 function merge(base,d){
   // v1 → v2 : remplace les ETF d'exemple de la v1 par les tiens, ajoute le dépositaire
   if(Array.isArray(d.etfs) && d.etfs.map(e=>e.symbol).join()==='VWRL,CHSPI,CSPX') delete d.etfs;
@@ -411,7 +441,7 @@ function merge(base,d){
   return base; }
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
-function save(){ snapshotToday(); try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
+function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
 /* Historique automatique : un point par jour (valeur de chaque placement) */
 const today=()=>new Date().toISOString().slice(0,10);
 function holdingsNow(){ const h=[];
@@ -472,9 +502,9 @@ async function initCloud(){
     const snap=await ref.get();
     if(snap.exists){ const keep={}; LOCAL_ONLY.forEach(k=>keep[k]=D.settings[k]);
       D=merge(structuredClone(SAMPLE),JSON.parse(snap.data().data)); Object.assign(D.settings,keep);
-      try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} render(); }
+      FIRST_RUN=false; hideWelcome(); try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} render(); }
     cloudRef=ref; setSync('Synchronisé');
-    if(!snap.exists){ cloudDirty=true; flushCloud(); }
+    if(!snap.exists&&!FIRST_RUN&&!D.isDemo){ cloudDirty=true; flushCloud(); }
   }catch(e){ setSync('Hors ligne'); }
 }
 
@@ -736,7 +766,7 @@ function renderNav(){
     const act=k===current||(k==='wealth'&&current==='explore'); if(act) b.className='active';
     b.onclick=()=>goto(k); n.appendChild(b); }
 }
-function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
+function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span><b>Démo</b> · chiffres fictifs, rien n'est enregistré</span><button class="link" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='budget'||current==='wealth'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>current==='budget'?budgetSheet():wealthSheet();
   const f2=$('#fab2'); const on2=current==='wealth'||current==='home'||current==='budget'; f2.classList.toggle('hidden',!on2); f2.classList.toggle('solo',!on); f2.innerHTML=ico('etf',24);
@@ -762,6 +792,8 @@ function viewHome(m,c){
 
   // Où va mon salaire
   const smk=shiftMonth(ym(today()),-1), sp=salarySplit(smk);
+  if(!sp.income){ const e=section('Où va mon salaire','<p class="note" style="margin:0">Ajoute ton salaire dans Budget (bouton +, puis « Revenu ») pour voir où va ton argent chaque mois.</p>'); m.appendChild(e); }
+  else {
   const sw=document.createElement('div'); sw.className='salwrap'; sw.setAttribute('role','button');
   const [sbx,scv]=chartBox(); sbx.style.height='140px'; sbx.style.width='140px'; sbx.classList.add('donut');
   sbx.insertAdjacentHTML('beforeend',`<div class="dc"><div class="dcv" style="font-size:15px">${sp.free>=0?fmt(sp.free/(sp.income||1)*100,0)+' %':'−'+fmt(-sp.free/(sp.income||1)*100,0)+' %'}</div><div class="dcl">${sp.free>=0?'reste libre':'dépassement'}</div></div>`);
@@ -775,6 +807,7 @@ function viewHome(m,c){
   if(c.taxDue-c.taxPaid>0) swo.insertAdjacentHTML('beforeend',`<p class="note" style="margin:8px 2px 0">Impôts ${new Date().getFullYear()} : reste ${money(c.taxDue-c.taxPaid)} à payer.</p>`);
   const ssec=section('Où va mon salaire',swo,{right:`<span class="note">${monthName(smk,true)} ›</span>`}); ssec.querySelector('.sh').onclick=()=>salarySheet(smk); m.appendChild(ssec);
   setTimeout(()=>chart(scv,{type:'doughnut',data:{labels:sp.parts.map(x=>x.name),datasets:[{data:sp.parts.map(x=>Math.max(0,Math.round(x.v))),backgroundColor:sp.parts.map(x=>x.col),borderWidth:2,borderColor:css('--card')}]},options:{maintainAspectRatio:false,cutout:'68%',onClick:()=>salarySheet(smk),plugins:{legend:{display:false},tooltip:{enabled:false}}}}),0);
+  }
 
   // Indicateurs (touche pour le détail)
   const K=kpis(c);
@@ -1484,16 +1517,19 @@ function viewSettings(m){
   field('birthYear','Année de naissance (retraite)','number','ex. 1998');
   const cl=document.createElement('label'); cl.className='f'; cl.textContent='Devise de référence'; cl.appendChild(currencySelect()); cl.querySelector('select').id='curSel2'; g.prepend(cl);
   m.appendChild(card('Clés API et réglages',g,''));
-  m.appendChild(card('',`<p class="note">Les clés restent dans ce navigateur uniquement, ne les envoie à personne. Avec les clés, le bouton ⟳ met à jour les cours actuels, et une fois par jour l'app récupère aussi les cours passés pour tracer tes courbes ETF et crypto (quantité actuelle × cours de chaque jour ; crypto : 1 an, ETF : jusqu'à 5 ans). Renseigne le symbole et la bourse de chaque ETF (ex. VUAA + LSE, CHIP + SIX). EODHD : clé gratuite sur eodhd.com (20 appels par jour, suffisant pour 2 ETF) ; si elle est remplie, elle est utilisée à la place de Twelve Data. CoinGecko : clé « Demo » gratuite sur coingecko.com/api. Twelve Data : plan gratuit sur twelvedata.com (limite d'appels par minute). Les taux de change viennent de Frankfurter (taux BCE, sans clé). Changer de devise convertit tous vos montants au taux du jour; les ETF gardent leur devise de cotation et sont convertis à l'affichage.</p>`));
+  m.appendChild(card('',`<p class="note">Les clés restent dans ce navigateur uniquement, ne les envoie à personne. Avec les clés, tirer l\'écran vers le bas met à jour les cours actuels, et une fois par jour l'app récupère aussi les cours passés pour tracer tes courbes ETF et crypto (quantité actuelle × cours de chaque jour ; crypto : 1 an, ETF : jusqu'à 5 ans). Renseigne le symbole et la bourse de chaque ETF (ex. VUAA + LSE, CHIP + SIX). EODHD : clé gratuite sur eodhd.com (20 appels par jour, suffisant pour 2 ETF) ; si elle est remplie, elle est utilisée à la place de Twelve Data. CoinGecko : clé « Demo » gratuite sur coingecko.com/api. Twelve Data : plan gratuit sur twelvedata.com (limite d'appels par minute). Les taux de change viennent de Frankfurter (taux BCE, sans clé). Changer de devise convertit tous vos montants au taux du jour; les ETF gardent leur devise de cotation et sont convertis à l'affichage.</p>`));
 
   const pw=document.createElement('div'); pw.className='row';
   pw.innerHTML=`<input type="password" id="newPwd" placeholder="Nouveau mot de passe" style="padding:7px 9px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)"><button class="btn small" id="setPwd">Définir</button><button class="btn ghost small" id="rmPwd">Supprimer</button>`;
-  m.appendChild(card('Verrouillage',pw,`<p class="note">${s.pwdHash?'Un mot de passe est actif.':'Aucun mot de passe.'} Ce verrou protège l'écran sur cet appareil; ce n'est pas encore la vraie sécurité en ligne (voir la note de mise en ligne).</p>`));
-  $('#setPwd').onclick=async()=>{const v=$('#newPwd').value; if(v.length<6){toast('6 caractères minimum');return;} s.pwdHash=await sha(v); save(); toast('Mot de passe défini'); render();};
+  m.appendChild(card('Verrouillage',pw,`<p class="note">${s.pwdHash?'Un mot de passe est actif.':'Aucun mot de passe.'} Il est demandé à l'ouverture de l'app et quand tu y reviens après le délai ci-dessous. Il protège tes données sur cet appareil.</p>`));
+  const la=document.createElement('div'); la.className='seg'; la.style.marginTop='10px';
+  [[0,'Tout de suite'],[1,'Après 1 min'],[5,'Après 5 min']].forEach(([v,l])=>{ const b=document.createElement('button'); b.textContent=l; if(+s.lockAfter===v) b.className='on'; b.onclick=()=>{ s.lockAfter=v; save(); render(); toast('Verrouillage : '+l.toLowerCase()); }; la.appendChild(b); });
+  m.lastElementChild.appendChild(document.createRange().createContextualFragment('<p class="note" style="margin:12px 0 0">Redemander le mot de passe quand je reviens dans l\'app :</p>')); m.lastElementChild.appendChild(la);
+  $('#setPwd').onclick=async()=>{const v=$('#newPwd').value; if(v.length<6){toast('6 caractères minimum');return;} s.pwdHash=await sha(v); SS.set('ul','1'); SS.set('seen',Date.now()); save(); toast('Mot de passe défini'); render();};
   $('#rmPwd').onclick=()=>{s.pwdHash='';save();toast('Mot de passe supprimé');render();};
 
   const io=document.createElement('div'); io.className='row';
-  io.innerHTML=`<button class="btn ghost small" id="exp">Exporter (JSON)</button><label class="btn ghost small">Importer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small" id="reset">Revenir aux données d'exemple</button>`;
+  io.innerHTML=`<button class="btn ghost small" id="exp">Exporter (JSON)</button><label class="btn ghost small">Importer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small dang" id="reset">Tout effacer sur cet appareil</button>`;
   m.appendChild(card('Données',io,'<p class="note">Ouverte depuis claude.ai, cette app garde vos données dans votre espace privé (mêmes données sur téléphone et ordinateur). Les clés API et le mot de passe restent sur chaque appareil. Exportez de temps en temps une sauvegarde.</p>'));
   $('#exp').onclick=async()=>{ const json=JSON.stringify(cloudCopy(),null,2), name='mon-budget-'+new Date().toISOString().slice(0,10)+'.json';
     const dl=window.claude&&typeof window.claude.use==='function'?await claude.use('downloads'):null;
@@ -1502,7 +1538,8 @@ function viewSettings(m){
   $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); Object.assign(D.settings,keep); save(); render(); toast('Données importées'); }catch(err){ toast('Fichier invalide'); } }); };
   $('#pxHist').onclick=async()=>{ toast('Récupération des cours passés…'); await fetchPriceHistory(false); save(); render(); };
   $('#clrHist').onclick=()=>{ D.history=D.history.filter(h=>!h.demo); D.tx=D.tx.filter(t=>!t.demo); D.demoHistory=true; save(); render(); toast('Exemples effacés'); };
-  $('#reset').onclick=()=>{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=structuredClone(SAMPLE); Object.assign(D.settings,keep); D.tx=demoTx(); D.history=demoHistory(); D.demoHistory=true; save(); render(); toast('Données d\'exemple restaurées'); };
+  $('#reset').onclick=e=>{ const b=e.currentTarget; if(!b._armed){ b._armed=true; b.textContent='Touche encore pour tout effacer'; setTimeout(()=>{ b._armed=false; b.textContent='Tout effacer sur cet appareil'; },4000); return; }
+    try{ localStorage.removeItem(KEY); }catch(x){} D=emptyData(); FIRST_RUN=true; render(); showWelcome(); };
 }
 
 /* ============ Cours en temps réel ============ */
@@ -1630,22 +1667,53 @@ function rebuildHistoryFromPrices(){
 
 /* ============ Verrou ============ */
 async function sha(t){ const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('monbudget:'+t)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''); }
-function lock(){ if(!D.settings.pwdHash){ toast('Définissez un mot de passe dans Réglages'); return; } $('#lock').classList.remove('hidden'); $('#lockPwd').value=''; $('#lockPwd').focus(); }
-$('#lockBtn').onclick=async()=>{ if(await sha($('#lockPwd').value)===D.settings.pwdHash){ $('#lock').classList.add('hidden'); $('#lockErr').textContent=''; } else $('#lockErr').textContent='Mot de passe incorrect'; };
+/* Verrou : demandé à l'ouverture et au retour dans l'app après le délai choisi ; pas après une simple actualisation */
+const SS={ get:k=>{ try{ return sessionStorage.getItem(KEY+'.'+k); }catch(e){ return null; } }, set:(k,v)=>{ try{ sessionStorage.setItem(KEY+'.'+k,v); }catch(e){} }, del:k=>{ try{ sessionStorage.removeItem(KEY+'.'+k); }catch(e){} } };
+const lockGrace=()=>Math.max(0,+D.settings.lockAfter||0)*60000;
+function isLocked(){ return !$('#lock').classList.contains('hidden'); }
+function showLock(){ if(!D.settings.pwdHash||D.isDemo) return; closeSheet(); $('#lock').classList.remove('hidden'); $('#lockPwd').value=''; $('#lockErr').textContent=''; setTimeout(()=>$('#lockPwd').focus(),50); SS.del('ul'); }
+function lock(){ if(!D.settings.pwdHash){ toast('Choisis un mot de passe dans Réglages'); return; } showLock(); }
+$('#lockBtn').onclick=async()=>{ if(await sha($('#lockPwd').value)===D.settings.pwdHash){ $('#lock').classList.add('hidden'); $('#lockErr').textContent=''; $('#lockPwd').blur(); SS.set('ul','1'); SS.set('seen',Date.now()); } else { $('#lockErr').textContent='Mot de passe incorrect'; const b=$('#lock .card'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); } };
+document.addEventListener('visibilitychange',()=>{ if(!D.settings.pwdHash) return;
+  if(document.hidden){ SS.set('seen',Date.now()); }
+  else if(!isLocked()){ const seen=+SS.get('seen')||0; if(Date.now()-seen>=lockGrace()) showLock(); } });
+window.addEventListener('pagehide',()=>SS.set('seen',Date.now()));
+function lockAtStart(){ if(!D.settings.pwdHash||D.isDemo) return; const seen=+SS.get('seen')||0;
+  if(SS.get('ul')==='1'&&Date.now()-seen<Math.max(lockGrace(),15000)) return; showLock(); }
 $('#lockPwd').onkeydown=e=>{ if(e.key==='Enter') $('#lockBtn').click(); };
 const setHideIcon=()=>{ const b=$('#hideBtn'); b.innerHTML=ico(hideAmt?'eyeoff':'eye'); b.classList.toggle('on',hideAmt); b.title=hideAmt?'Afficher les montants':'Masquer les montants'; };
 setHideIcon(); $('#hideBtn').onclick=()=>{ hideAmt=!hideAmt; try{localStorage.setItem(KEY+'.hide',hideAmt?'1':'0')}catch(e){} setHideIcon(); render(); if(!$('#sheetWrap').classList.contains('hidden')) closeSheet(); toast(hideAmt?'Montants masqués (les % restent visibles)':'Montants affichés'); };
-$('#lockNow').onclick=lock; $('#refreshBtn').innerHTML=ico('refresh'); $('#lockNow').innerHTML=ico('lock'); $('#gearBtn').innerHTML=ico('gear'); $('#gearBtn').onclick=()=>goto('settings');
+$('#lockNow').onclick=lock; $('#refreshBtn').innerHTML=ico('refresh'); $('#ptr').innerHTML=ico('refresh',20); $('#lockNow').innerHTML=ico('lock'); $('#gearBtn').innerHTML=ico('gear'); $('#gearBtn').onclick=()=>goto('settings');
 $('#refreshBtn').onclick=refreshPrices;
+
+/* ============ Accueil d'un nouvel appareil : aucune donnée affichée ============ */
+function showWelcome(){ $('#welcome').classList.remove('hidden'); document.body.style.overflow='hidden'; }
+function hideWelcome(){ $('#welcome').classList.add('hidden'); document.body.style.overflow=''; }
+function startEmpty(){ FIRST_RUN=false; D.isDemo=false; const keep={...D.settings}; D=emptyData(); Object.assign(D.settings,{currency:keep.currency}); hideWelcome(); save(); goto('home'); toast('C’est parti : ajoute tes chiffres avec le bouton +'); }
+function startDemo(){ D=structuredClone(SAMPLE); D._v8cry=true; D.isDemo=true; D.tx=demoTx(); D.history=demoHistory(); D.demoHistory=true; hideWelcome(); goto('home'); }
+function quitDemo(){ D=emptyData(); FIRST_RUN=true; closeSheet(); render(); showWelcome(); }
+$('#wStart').onclick=startEmpty; $('#wDemo').onclick=startDemo;
+$('#wImp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; FIRST_RUN=false; hideWelcome(); save(); goto('home'); toast('Sauvegarde importée'); }catch(err){ toast('Fichier invalide'); } }); };
+
+/* Tirer vers le bas pour actualiser les cours */
+(function(){ const ind=$('#ptr'); let y0=null, dy=0, busy=false;
+  const can=()=>!busy&&window.scrollY<=0&&$('#sheetWrap').classList.contains('hidden')&&!isLocked()&&$('#welcome').classList.contains('hidden');
+  window.addEventListener('touchstart',e=>{ if(e.touches.length===1&&can()){ y0=e.touches[0].clientY; dy=0; } else y0=null; },{passive:true});
+  window.addEventListener('touchmove',e=>{ if(y0==null) return; dy=e.touches[0].clientY-y0; if(dy<=0||window.scrollY>0){ ind.style.transform=''; ind.style.opacity=0; return; }
+    if(e.cancelable) e.preventDefault(); const d=Math.min(90,dy*.5); ind.style.transition='none'; ind.style.opacity=Math.min(1,d/60); ind.style.transform=`translate(-50%,${d}px) rotate(${d*4}deg)`; ind.classList.toggle('ready',d>=60); },{passive:false});
+  window.addEventListener('touchend',async()=>{ if(y0==null) return; const d=Math.min(90,dy*.5); y0=null; ind.style.transition='';
+    if(d>=60){ busy=true; ind.classList.add('spin'); ind.style.transform='translate(-50%,64px)'; try{ await refreshPrices(); }catch(e){} ind.classList.remove('spin'); busy=false; }
+    ind.style.transform=''; ind.style.opacity=0; ind.classList.remove('ready'); });
+})();
 
 /* ============ Démarrage ============ */
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
-if(D.settings.pwdHash) $('#lock').classList.remove('hidden');
+lockAtStart();
 if(D.fxCache) Object.assign(FX,D.fxCache);
-let _fresh=false; try{ _fresh=!localStorage.getItem(KEY); }catch(e){}
-if((_fresh&&!D.tx.length)||D._needDemoTx){ delete D._needDemoTx; if(!D.tx.length) D.tx=demoTx(); }
+if(D._needDemoTx){ delete D._needDemoTx; if(!D.tx.length) D.tx=demoTx(); }
+if(FIRST_RUN) showWelcome();
 render();
-refreshFx().then(()=>{ D.fxCache={...FX}; if(!D.history.length&&!D.demoHistory){ D.history=demoHistory(); D.demoHistory=true; } else if(D.history.some(h=>h.demo&&!h.h)){ D.history=demoHistory().concat(D.history.filter(h=>!h.demo&&h.date>=today())); } save(); render(); });
+refreshFx().then(()=>{ D.fxCache={...FX}; if(!D.isDemo&&!FIRST_RUN&&!D.history.length&&!D.demoHistory){ D.history=demoHistory(); D.demoHistory=true; } else if(D.history.some(h=>h.demo&&!h.h)){ D.history=demoHistory().concat(D.history.filter(h=>!h.demo&&h.date>=today())); } save(); render(); });
 initCloud();
 </script>
 </body>
