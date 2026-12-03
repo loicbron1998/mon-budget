@@ -342,6 +342,8 @@ nav button.active svg{animation:pop .4s var(--ease)}
 .wbox .link{justify-content:center;margin-top:4px}
 .stp{margin-bottom:6px}.stp h3 svg{vertical-align:-3px;color:var(--tc)}.stc{display:flex;flex-wrap:wrap;gap:6px}.stc button{border:0;border-radius:99px;padding:8px 12px;background:var(--chip);color:var(--text);font:inherit;font-size:13.5px;cursor:pointer}.stc button.on{background:var(--tc);color:#fff;font-weight:600}
 .stq{padding:10px 12px;font-size:15px}.strow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}.strow b{flex:1;min-width:120px;font-size:14px}.strow .prefin input{width:110px}.stn{flex:1 1 100%;order:3;padding:9px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-size:15px}
+.hometg{margin-bottom:12px}.mnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}.mnav b{font-size:17px}.mnav button{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--text);font-size:22px;cursor:pointer;box-shadow:0 2px 6px #0001}.mnav button:disabled{opacity:.3}
+.mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.mgrid>div{background:#ffffff1f;border-radius:14px;padding:8px 10px;min-width:0}.mgrid small{display:block;opacity:.85;font-size:12px}.mgrid b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .alrt{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:color-mix(in srgb,var(--tc) 10%,var(--card));border:1.5px solid color-mix(in srgb,var(--tc) 28%,transparent);cursor:pointer}
 .alrt .ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--tc)}.alrt>div{flex:1;min-width:0}.alrt b{display:block;font-size:14px;line-height:1.3}.alrt small{display:block;color:var(--muted);font-size:12px;line-height:1.3;margin-top:2px}.alrt .btn{flex:none;background:var(--tc)}
 .demob .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.demob span:nth-child(2){flex:1;line-height:1.35}
@@ -686,6 +688,13 @@ function monthTotals(mk,opt={}){ // total d'un mois "YYYY-MM" par catégorie
   if(!opt.variableOnly){ D.expenses.forEach(e=>add(e.category,e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)));
     const t=taxYear(+mk.slice(0,4)); if(t&&t.due) add('Impôts',(+t.due||0)/12); }
   return by; }
+function incMk(r){ return r.month||ym(r.date||''); }
+function monthIncome(mk){ const items=[];
+  D.income.forEach(r=>{ if(!r.since||ym(r.since)<=mk) items.push({l:r.label,v:+r.amount||0,rec:true}); });
+  (D.incomeTx||[]).forEach((r,i)=>{ if(incMk(r)===mk) items.push({l:r.category,v:+r.amount||0,i}); });
+  return {items,total:items.reduce((a,x)=>a+x.v,0)}; }
+function monthOpts(){ const cm=ym(today()), out=[]; for(let i=1;i>=-12;i--){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
+function yieldOf(h){ const b=+h.balance||0, d=h.deposited==null?b:+h.deposited||0, g=b-d; return {dep:d,g,p:d>0?g/d*100:null}; }
 const sumObj=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function shiftMonth(mk,n){ const d=new Date(+mk.slice(0,4),+mk.slice(5,7)-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 const monthName=(mk,long)=>new Date(+mk.slice(0,4),+mk.slice(5,7)-1,1).toLocaleDateString('fr-CH',long?{month:'long',year:'numeric'}:{month:'short'});
@@ -711,7 +720,7 @@ function calc(){
   const other=0, debt=0; // biens et dettes retirés de l'app
   const gross=savings+etfVal+p3+cryVal+other;
   const net=gross-debt;
-  const incYear=(D.incomeTx||[]).filter(r=>(r.date||'').startsWith(String(yr))).reduce((a,r)=>a+(+r.amount||0),0);
+  const incYear=(D.incomeTx||[]).filter(r=>incMk(r).startsWith(String(yr))).reduce((a,r)=>a+(+r.amount||0),0);
   const monthlySurplus=income+incYear/12-monthlyExp-extraYear/12;
   const savingsRate=income?monthlySurplus/income*100:0;
   const annualExp=monthlyExp*12+extraYear;
@@ -891,15 +900,38 @@ function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const
   f2.onclick=()=>current==='budget'?budgetStatsSheet():statsSheet(current==='wealth'?({savings:'Épargne',etf:'ETF',p3:'3e pilier',crypto:'Crypto'}[wealthSub]||'Total'):'Total'); }
 
 /* ============ Accueil ============ */
+let homeView='total'; try{ homeView=localStorage.getItem(KEY+'.hv')||'total'; }catch(e){}
+let homeMk=null;
 function viewHome(m,c){
-  // 1. Patrimoine net (tableau de bord)
-  m.insertAdjacentHTML('beforeend',`<div class="hero"><div class="hl">Patrimoine net</div><div class="hv">${money(c.net)}</div><div class="hs">${changeLine('net',c.net,true)}</div><div class="hspark"><canvas></canvas></div></div>`);
-  const hero=m.lastElementChild;
-  const pts=histWindow().filter(h=>h.net!=null);
-  if(pts.length>1){ const cv=hero.querySelector('.hspark canvas'); setTimeout(()=>chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),datasets:[{data:pts.map(h=>h.net),borderColor:'#fff',backgroundColor:'#ffffff26',fill:true,tension:.35,pointRadius:0,borderWidth:2}]},
-    options:{maintainAspectRatio:false,animation:{duration:500},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{display:false},y:{display:false}}}}),0); }
-  else hero.querySelector('.hspark').remove();
-  // Rappels : sauvegarde, 3a de l'année, impôts restants
+  const tg=document.createElement('div'); tg.className='seg hometg';
+  [['month','Par mois'],['total','Total']].forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===homeView) b.className='on'; b.onclick=()=>{ homeView=k; try{localStorage.setItem(KEY+'.hv',k)}catch(e){} render(); }; tg.appendChild(b); });
+  m.appendChild(tg);
+  if(homeView==='month'){ homeMonth(m,c); homeAlerts(m,c); return; }
+  viewHomeTotal(m,c);
+}
+function homeMonth(m,c){
+  const cm=ym(today()); const mk=homeMk||cm;
+  const inc=monthIncome(mk), exBy=monthTotals(mk), exp=sumObj(exBy);
+  const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
+  const trs=(D.trades||[]).filter(t=>ym(t.date||'')===mk&&['Achat','Versement'].includes(t.type)), inv=trs.reduce((a,t)=>a+tb(t),0);
+  const rest=inc.total-exp-inv; const L=monthName(mk,true);
+  m.insertAdjacentHTML('beforeend',`<div class="mnav"><button aria-label="Mois précédent" id="hmP">‹</button><b>${L.charAt(0).toUpperCase()+L.slice(1)}</b><button aria-label="Mois suivant" id="hmN" ${mk>=cm?'disabled':''}>›</button></div>
+    <div class="hero"><div class="hl">${rest>=0?'Reste ce mois':'Dépassement ce mois'}</div><div class="hv">${money(Math.abs(rest))}</div>
+    <div class="mgrid"><div><small>Revenus</small><b>${money(inc.total)}</b></div><div><small>Dépenses</small><b>${money(exp)}</b></div><div><small>Investi</small><b>${money(inv)}</b></div></div></div>`);
+  $('#hmP').onclick=()=>{ homeMk=shiftMonth(mk,-1); render(); }; $('#hmN').onclick=()=>{ if(mk<cm){ homeMk=shiftMonth(mk,1); render(); } };
+  const P=CAT_COLORS();
+  const wi=document.createElement('div');
+  wi.innerHTML=inc.items.length?inc.items.map((x,i)=>`<div class="prow"${x.i!=null?` data-itx="${x.i}" role="button"`:''}><div class="pn"><b>${esc(x.l)}</b><small>${x.rec?'revenu mensuel fixe':'reçu pour ce mois'}</small></div><div class="pv"><b>${money(x.v)}</b></div>${x.i!=null?'<span class="chev">›</span>':''}</div>`).join('')
+    :'<p class="note" style="margin:0">Aucun revenu pour ce mois. Touche + → Revenu et choisis le mois concerné.</p>';
+  const s1=section('Revenus du mois',wi,{right:'<button class="addfav" aria-label="Ajouter un revenu">+</button>'}); s1.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(s1);
+  const parts=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([l,v],i)=>({label:l,value:v,color:P[i%8]}));
+  if(parts.length) m.appendChild(donutCard('Dépenses du mois',parts,money(exp),'dépensé'));
+  else m.appendChild(section('Dépenses du mois','<p class="note" style="margin:0">Aucune dépense ce mois.</p>'));
+  const wv=document.createElement('div');
+  wv.innerHTML=(trs.length?trs.map(t=>`<div class="kv"><span>${esc(t.type)} · ${esc(t.ref)}</span><b>${money(tb(t))}</b></div>`).join(''):'<p class="note" style="margin:0">Aucun investissement noté ce mois.</p>')+(c.plansTotal?`<p class="note" style="margin:8px 0 0">Versements programmés : ${money(c.plansTotal)} par mois.</p>`:'');
+  m.appendChild(section('Investi ce mois',wv));
+}
+function homeAlerts(m,c){
   const yr=new Date().getFullYear(), mo=new Date().getMonth(), alerts=[];
   if(backupDue()) alerts.push({c:'--c1',ic:'wallet',t:'Pense à sauvegarder',s:D.lastBackup?'Dernière sauvegarde le '+new Date(D.lastBackup).toLocaleDateString('fr-CH'):'Tu n\'as encore jamais fait de sauvegarde',btn:'Sauvegarder',go:()=>exportBackup()});
   const p3left=(+D.settings.p3Cap||0)-c.p3ytd;
@@ -909,6 +941,16 @@ function viewHome(m,c){
   alerts.forEach(a=>{ const b=document.createElement('div'); b.className='alrt'; b.style.setProperty('--tc',`var(${a.c})`); b.setAttribute('role','button');
     b.innerHTML=`<span class="ai">${ico(a.ic,18)}</span><div><b>${a.t}</b><small>${a.s}</small></div>${a.btn?`<button class="btn small">${a.btn}</button>`:'<span class="chev">›</span>'}`;
     b.onclick=a.go; m.appendChild(b); });
+}
+function viewHomeTotal(m,c){
+  // 1. Patrimoine net (tableau de bord)
+  m.insertAdjacentHTML('beforeend',`<div class="hero"><div class="hl">Patrimoine net</div><div class="hv">${money(c.net)}</div><div class="hs">${changeLine('net',c.net,true)}</div><div class="hspark"><canvas></canvas></div></div>`);
+  const hero=m.lastElementChild;
+  const pts=histWindow().filter(h=>h.net!=null);
+  if(pts.length>1){ const cv=hero.querySelector('.hspark canvas'); setTimeout(()=>chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),datasets:[{data:pts.map(h=>h.net),borderColor:'#fff',backgroundColor:'#ffffff26',fill:true,tension:.35,pointRadius:0,borderWidth:2}]},
+    options:{maintainAspectRatio:false,animation:{duration:500},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{display:false},y:{display:false}}}}),0); }
+  else hero.querySelector('.hspark').remove();
+  homeAlerts(m,c);
   // 2. Tous les investissements sur une ligne
   const INV=CLASSES.filter(k=>k.k!=='assets').map(k=>({...k,v:Math.max(0,k.val(c)),col:css(k.color)}));
   const invTot=INV.reduce((a,x)=>a+x.v,0);
@@ -988,7 +1030,7 @@ function viewWealth(m,c){
   ({savings:wSavings,etf:wEtf,p3:wP3,crypto:wCrypto}[wealthSub])(m,c);
 }
 /* --- Suivi des transactions --- */
-const TRADE_TYPES={'ETF':['Achat','Vente'],'Crypto':['Achat','Vente'],'Épargne':['Versement','Retrait','Intérêts'],'3e pilier':['Versement','Retrait']};
+const TRADE_TYPES={'ETF':['Achat','Vente'],'Crypto':['Achat','Vente'],'Épargne':['Versement','Retrait','Intérêts','Solde'],'3e pilier':['Versement','Retrait','Solde']};
 const r8=x=>Math.round(x*1e8)/1e8;
 function tradeCur(kind,ref){ if(kind==='ETF'){ const h=D.etfs.find(x=>x.name===ref); return h?h.currency:'CHF'; } return D.settings.currency; }
 function applyTrade(t,sign){
@@ -999,7 +1041,10 @@ function applyTrade(t,sign){
     if(t.type==='Achat'){ const nq=r8(oq+sign*q); if(sign>0) h.buyPrice=nq>0?(oq*obp+q*p)/nq:p; else if(nq>0){ const bp=(oq*obp-q*p)/nq; if(bp>0) h.buyPrice=bp; } h.qty=Math.max(0,nq); if(!(+h.price>0)) h.price=p; }
     else h.qty=Math.max(0,r8(oq-sign*q));
   } else {
+    if(h.deposited==null) h.deposited=+h.balance||0;
+    if(t.type==='Solde'){ if(sign>0){ t.prev=+h.balance||0; h.balance=a; } else if(t.prev!=null) h.balance=+t.prev; return; }
     const d=(t.type==='Retrait'?-1:1)*sign*a; h.balance=r8((+h.balance||0)+d);
+    if(t.type!=='Intérêts') h.deposited=r8((+h.deposited||0)+d);
     if(t.kind==='3e pilier'&&t.type==='Versement'&&String(t.date||'').startsWith(String(new Date().getFullYear()))) h.ytd=r8((+h.ytd||0)+sign*a);
   }
 }
@@ -1016,9 +1061,9 @@ function viewTrades(m,kind){
   if(!list.length) w.innerHTML=`<p class="note" style="margin:0 0 8px">Note ici chaque ${kind==='ETF'||kind==='Crypto'?'achat ou vente':'versement ou retrait'}. ${kind==='ETF'||kind==='Crypto'?'La quantité et le prix moyen de tes positions se mettent à jour tout seuls.':'Le solde du compte se met à jour tout seul.'}</p>`;
   let lastM='';
   w.insertAdjacentHTML('beforeend',list.map(t=>{ const mk=(t.date||'').slice(0,7); const hd=mk!==lastM?`<div class="trm">${mk?monthName(mk,true):''}</div>`:''; lastM=mk;
-    const neg=['Vente','Retrait'].includes(t.type); const cur=tradeCur(t.kind,t.ref);
+    const neg=['Vente','Retrait'].includes(t.type), sol=t.type==='Solde'; const cur=tradeCur(t.kind,t.ref);
     const det=(t.kind==='ETF'||t.kind==='Crypto')?`${fmt(+t.qty,(+t.qty)%1?4:0)} × ${amt(+t.price,2)} ${esc(cur)}`:esc(t.note||'');
-    return hd+`<div class="trow" data-trade="${t.i}" role="button"><span class="tri ${neg?'out':'in'}">${neg?'−':'+'}</span><div class="pn"><b>${esc(t.type)} · ${esc(t.ref)}</b><small>${new Date(t.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short'})}${det?' · '+det:''}</small></div><b class="${neg?'neg':''}">${neg?'−':'+'}${amt(+t.amount,0)} ${esc(cur)}</b></div>`; }).join(''));
+    return hd+`<div class="trow" data-trade="${t.i}" role="button"><span class="tri ${neg?'out':'in'}">${sol?'=':neg?'−':'+'}</span><div class="pn"><b>${esc(t.type)} · ${esc(t.ref)}</b><small>${new Date(t.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short'})}${det?' · '+det:''}</small></div><b class="${neg?'neg':''}">${sol?'':neg?'−':'+'}${amt(+t.amount,0)} ${esc(cur)}</b></div>`; }).join(''));
   const b=document.createElement('button'); b.className='more'; b.textContent='+ Nouvelle transaction'; b.onclick=()=>tradeSheet(kind); w.appendChild(b);
   m.appendChild(section('Historique',w));
 }
@@ -1097,7 +1142,7 @@ function wSavings(m,c){
   const P=CAT_COLORS(), interest=D.savings.reduce((a,r)=>a+r.balance*r.rate/100,0);
   m.insertAdjacentHTML('beforeend',sumCard('--c1','piggy','Épargne',money(c.savings),`≈ ${money(interest)} d'intérêts par an · ${fmt(c.emergencyMonths,1)} mois de réserve${planLine('Épargne')}`));
   m.appendChild(evoCard('savings',c.savings,'--c1'));
-  m.appendChild(section('Mes comptes',posList(D.savings.map((r,i)=>({name:r.name,sub:`${esc(r.bank)} · ${fmt(r.rate,2)} %`,value:+r.balance,color:P[i%8]})),'Épargne')));
+  m.appendChild(section('Mes comptes',posList(D.savings.map((r,i)=>{ const y=yieldOf(r); return {name:r.name,sub:`${r.bank?esc(r.bank)+' · ':''}${fmt(r.rate,2)} %${y.g?` · gagné <b class="pos">${money(y.g)}</b>`:''}`,value:+r.balance,perf:y.g?y.p:null,color:P[i%8]}; }),'Épargne')));
 }
 function wEtf(m,c){
   const P=CAT_COLORS();
@@ -1115,7 +1160,7 @@ function wP3(m,c){
   m.insertAdjacentHTML('beforeend',sumCard('--c3','shield','3e pilier',money(c.p3),`Économie d'impôt estimée ${money(c.p3ytd*0.25)} cette année <span class="hyp">taux 25 %</span>${planLine('3e pilier')}`));
   m.appendChild(evoCard('p3',c.p3,'--c3'));
   m.appendChild(section('Plafond 3a '+new Date().getFullYear(),`<div class="rings one">${ring(c.p3ytd,cap,'--c3',fmt(cap?c.p3ytd/cap*100:0,0)+'%','Versé '+money(c.p3ytd),'reste '+money(Math.max(0,cap-c.p3ytd)))}</div><p class="note">Plafond ${money(cap)} pour un salarié affilié LPP <span class="hyp">à vérifier</span>, commun à tous tes comptes 3a.</p>`));
-  m.appendChild(section('Mes comptes',posList(D.pillar3.map((r,i)=>({name:r.provider,sub:`${esc(r.type)} · versé ${money(r.ytd)} cette année`,value:+r.balance,color:/assurance/.test(r.type)?P[3]:P[2]})),'3e pilier')));
+  m.appendChild(section('Mes comptes',posList(D.pillar3.map((r,i)=>{ const y=yieldOf(r); return {name:r.provider,sub:`Versé au total ${money(y.dep)} · rendement <b class="${y.g>=0?'pos':'neg'}">${y.g>=0?'+':'−'}${money(Math.abs(y.g))}</b><br>${money(r.ytd)} versés cette année`,value:+r.balance,perf:y.p,color:/assurance/.test(r.type)?P[3]:P[2]}; }),'3e pilier')));
 }
 function wCrypto(m,c){
   const P=CAT_COLORS();
@@ -1182,9 +1227,9 @@ function budgetIncome(m,c){
   const w=document.createElement('div');
   w.innerHTML=D.income.length?posList(D.income.map((r,i)=>({idx:i,name:r.label,sub:fmt((+r.amount||0)/(c.income||1)*100,0)+' % de tes revenus',value:+r.amount||0,color:P[(i+1)%8]})),'Revenu'):'<p class="note" style="margin:0">Aucun revenu mensuel. Touche + puis « Revenu » et « Chaque mois » pour ajouter ton salaire.</p>';
   const sec=section('Revenus mensuels',w,{right:`<button class="addfav" aria-label="Ajouter un revenu">+</button>`}); sec.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(sec);
-  const it=(D.incomeTx||[]).map((r,i)=>({...r,i})).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  if(it.length){ const w2=document.createElement('div'); w2.innerHTML=`<div class="tl">${it.slice(0,12).map(r=>`<div class="te tx" data-itx="${r.i}" role="button"><span class="td">${new Date(r.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})}</span><span class="tn">${esc(r.category)}</span><b class="pos">+${money(r.amount)}</b></div>`).join('')}</div>`;
-    const yr=String(new Date().getFullYear()); w2.insertAdjacentHTML('beforeend',`<div class="kv"><span>Total ${yr}</span><b>${money(it.filter(r=>(r.date||'').startsWith(yr)).reduce((a,r)=>a+(+r.amount||0),0))}</b></div>`);
+  const it=(D.incomeTx||[]).map((r,i)=>({...r,i})).sort((a,b)=>incMk(b).localeCompare(incMk(a))||(b.date||'').localeCompare(a.date||''));
+  if(it.length){ const w2=document.createElement('div'); w2.innerHTML=`<div class="tl">${it.slice(0,12).map(r=>`<div class="te tx" data-itx="${r.i}" role="button"><span class="td">${esc(monthName(incMk(r))+' '+incMk(r).slice(2,4))}</span><span class="tn">${esc(r.category)}</span><b class="pos">+${money(r.amount)}</b></div>`).join('')}</div>`;
+    const yr=String(new Date().getFullYear()); w2.insertAdjacentHTML('beforeend',`<div class="kv"><span>Total ${yr}</span><b>${money(it.filter(r=>incMk(r).startsWith(yr)).reduce((a,r)=>a+(+r.amount||0),0))}</b></div>`);
     m.appendChild(section('Revenus ponctuels',w2)); }
   if(D.income.length>1) m.appendChild(donutCard('Répartition',D.income.map((r,i)=>({label:r.label,value:+r.amount||0,color:P[(i+1)%8]})),money(c.income),'par mois'));
 }
@@ -1303,9 +1348,9 @@ function incomeSheet(idx){ const r=D.income[idx];
     del:()=>{ if(D.income[idx]!==r) return; D.income.splice(idx,1); save(); render(); toast('Revenu supprimé'); },
     save:(t,v)=>{ D.income[idx]={label:v.label,amount:num(v.amount)}; save(); return 'Revenu modifié'; }}); }
 function incomeTxSheet(idx){ const r=D.incomeTx[idx];
-  openSheet({title:'Modifier le revenu',type:'Revenu',fields:(t,v)=>{ if(!v._l){ Object.assign(v,r); v._l=true; } return [{k:'category',label:'Catégorie',type:'select',options:()=>incCatList()},{k:'amount',label:'Montant',type:'money',req:true},{k:'date',label:'Date',type:'date'}]; },
+  openSheet({title:'Modifier le revenu',type:'Revenu',fields:(t,v)=>{ if(!v._l){ Object.assign(v,r); v._l=true; } if(!v.monthL){ const o=monthOpts().find(x=>x[0]===incMk(r)); v.monthL=o?o[1]:monthOpts()[1][1]; } return [{k:'category',label:'Catégorie',type:'select',options:()=>incCatList()},{k:'amount',label:'Montant',type:'money',req:true},{k:'monthL',label:'Mois concerné',type:'select',options:()=>monthOpts().map(x=>x[1])}]; },
     del:()=>{ if(D.incomeTx[idx]!==r) return; D.incomeTx.splice(idx,1); save(); render(); toast('Revenu supprimé'); },
-    save:(t,v)=>{ D.incomeTx[idx]={date:v.date||today(),category:v.category,amount:num(v.amount)}; save(); return 'Revenu modifié'; }}); }
+    save:(t,v)=>{ const mk=(monthOpts().find(x=>x[1]===v.monthL)||[incMk(r)])[0]; D.incomeTx[idx]={date:r.date||today(),month:mk,category:v.category,amount:num(v.amount)}; save(); return 'Revenu modifié'; }}); }
 function fixedSheet(idx){ const r=D.expenses[idx];
   openSheet({title:'Modifier la charge fixe',type:'Charge fixe',fields:(t,v)=>{ if(!v._l){ Object.assign(v,r); v._l=true; } return [{k:'label',label:'Nom',req:true},{k:'category',label:'Catégorie',type:'select',options:()=>catList().filter(x=>x!=='Impôts')},{k:'amount',label:'Montant',type:'money',req:true},{k:'freq',label:'Fréquence',type:'seg',options:['mensuel','annuel']}]; },
     del:()=>{ if(D.expenses[idx]!==r) return; D.expenses.splice(idx,1); save(); render(); toast('Charge supprimée'); },
@@ -1514,13 +1559,40 @@ const INC_CATS=['Salaire','13e salaire','Bonus','Loyer encaissé','Remboursement
 function incCatList(){ return [...new Set([...INC_CATS.filter(x=>x!=='Autre'),...D.income.map(r=>r.label),...(D.incomeTx||[]).map(r=>r.category)].filter(Boolean)),'Autre']; }
 function budgetChooser(){
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.remove('tall');
-  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2 three">
+  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2">
     <button data-t="Dépense" style="--tc:var(--c5)"><span class="ti">${ico('wallet',26)}</span><b>Dépense</b></button>
     <button data-t="Revenu" style="--tc:var(--c2)"><span class="ti">${ico('budget',26)}</span><b>Revenu</b></button>
-    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button></div>`;
+    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button>
+    <button data-t="Solde" style="--tc:var(--c1)"><span class="ti">${ico('piggy',26)}</span><b>Solde actuel</b></button></div>`;
   body.querySelector('.x').onclick=closeSheet;
-  body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='Inv'?investChooser():budgetSheet(b.dataset.t));
+  body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='Inv'?investChooser():b.dataset.t==='Solde'?soldeSheet():budgetSheet(b.dataset.t));
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+}
+function soldeSheet(){
+  if(!Array.isArray(D.trades)) D.trades=[];
+  const accs=[...D.pillar3.map(r=>({k:'3e pilier',h:r,l:'3e pilier · '+r.provider})),...D.savings.map(r=>({k:'Épargne',h:r,l:'Épargne · '+r.name})),
+    ...D.etfs.map(r=>({k:'ETF',h:r,l:'ETF · '+r.name})),...D.cryptos.map(r=>({k:'Crypto',h:r,l:'Crypto · '+r.name}))];
+  if(!accs.length){ toast('Ajoute d\'abord un compte ou un placement (+ → Investissement)'); return; }
+  const r2=x=>String(Math.round(x*100)/100);
+  openSheet({title:'Solde actuel',type:'3e pilier',types:null,
+    fields:(t,v)=>{ if(!v.acc) v.acc=accs[0].l; const a=accs.find(x=>x.l===v.acc)||accs[0], h=a.h;
+      const acc={k:'acc',label:'Compte ou placement',type:'select',options:accs.map(x=>x.l),rebuildOnChange:true};
+      if(a.k==='ETF'||a.k==='Crypto'){ const cur=a.k==='ETF'?h.currency||'CHF':D.settings.currency, q=+h.qty||0;
+        if(v._pa!==v.acc){ v.qty=q?String(q):''; v.val=q&&+h.price?r2(q*h.price):''; v.inv=q&&+h.buyPrice?r2(q*h.buyPrice):''; v._pa=v.acc; }
+        return [acc,{k:'qty',label:a.k==='ETF'?'Nombre de parts détenues':'Quantité détenue',type:'number',req:true},
+          {k:'val',label:'Valeur actuelle totale',type:'money',unit:cur,opt:true,ph:'comme dans ton app'},
+          {k:'inv',label:'Montant total investi',type:'money',unit:cur,opt:true,ph:'pour calculer ton rendement'}]; }
+      const y=yieldOf(h); if(v._pa!==v.acc){ v.bal=r2(+h.balance||0); v.dep=r2(y.dep); v._pa=v.acc; }
+      return [acc,{k:'bal',label:'Solde actuel',type:'money',req:true},{k:'dep',label:'Montant versé au total (depuis le début)',type:'money',req:true,ph:'ex. tous tes versements cumulés'},{k:'date',label:'Date',type:'date',def:today()}]; },
+    save:(t,v)=>{ const a=accs.find(x=>x.l===v.acc); if(!a) return false; const h=a.h;
+      if(a.k==='ETF'||a.k==='Crypto'){ const q=num(v.qty), val=num(v.val), inv=num(v.inv), cur=a.k==='ETF'?h.currency||'CHF':D.settings.currency;
+        h.qty=q; if(q>0&&val>0){ h.price=val/q; h.updated=new Date().toLocaleDateString('fr-CH')+' (à la main)'; } if(q>0&&inv>0) h.buyPrice=inv/q;
+        if(D.px) rebuildHistoryFromPrices(); save();
+        const g=q*(+h.price||0)-q*(+h.buyPrice||0), cost=q*(+h.buyPrice||0);
+        return cost?`${h.name} à jour · rendement ${g>=0?'+':'−'}${amt(Math.abs(g),0)} ${cur} (${g>=0?'+':''}${fmt(g/cost*100,1)} %)`:h.name+' à jour'; }
+      const nb=num(v.bal); h.deposited=num(v.dep); const rec={kind:a.k,ref:a.k==='3e pilier'?h.provider:h.name,type:'Solde',date:v.date||today(),amount:nb,note:''};
+      D.trades.push(rec); applyTrade(rec,1); save(); const y=yieldOf(h);
+      return `Solde enregistré · rendement ${y.g>=0?'+':'−'}${money(Math.abs(y.g))}${y.p!=null?' ('+(y.p>=0?'+':'')+fmt(y.p,1)+' %)':''}`; }});
 }
 function investChooser(){
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.remove('tall');
@@ -1589,7 +1661,8 @@ function budgetSheet(type,idx){
         {k:'newcat',label:'Nouvelle catégorie',ph:t==='Revenu'?'Ex. Location, dividendes…':'Ex. Animaux, Enfants…',req:true,show:v=>v.category===NEWCAT},
         {k:'amount',label:'Montant',type:'money',req:true},
         ...(editing?[]:[{k:'monthly',label:'Mensualité',type:'seg',options:['Une fois','Chaque mois'],def:'Une fois',rebuildOnChange:true}]),
-        {k:'date',label:v.monthly==='Chaque mois'?'À partir du':'Date',type:'date',def:today()}]; },
+        ...(t==='Revenu'&&!editing&&v.monthly!=='Chaque mois'?[{k:'month',label:'Mois concerné (ex. salaire de quel mois ?)',type:'select',options:()=>monthOpts().map(x=>x[1]),def:monthOpts()[1][1]}]
+          :[{k:'date',label:v.monthly==='Chaque mois'?'À partir du':'Date',type:'date',def:today()}])]; },
     del:editing?()=>{ if(!D.tx[idx]) return; D.tx.splice(idx,1); save(); render(); toast('Dépense supprimée'); }:null,
     save:(t,v)=>{
       if(v.category===NEWCAT){ const n=String(v.newcat||'').trim(); if(!n){ toast('Donne un nom à la catégorie'); return false; } v.category=n.charAt(0).toUpperCase()+n.slice(1); }
@@ -1597,7 +1670,7 @@ function budgetSheet(type,idx){
       let msg;
       if(t==='Revenu'){
         if(monthly){ D.income.push({label:cat,amount:amt_,since:date}); msg='Revenu mensuel ajouté'; }
-        else { D.incomeTx.push({date,category:cat,amount:amt_}); msg='Revenu ajouté'; }
+        else { const mk=(monthOpts().find(x=>x[1]===v.month)||[ym(today())])[0]; D.incomeTx.push({date:today(),month:mk,category:cat,amount:amt_}); msg=cat+' de '+monthName(mk,true)+' ajouté'; }
         budgetSub='inc';
       } else if(cat==='Impôts'){
         const y=+date.slice(0,4); let tx=taxYear(y); if(!tx){ tx={year:y,due:0,payments:[]}; D.taxes.push(tx); }
@@ -2514,7 +2587,7 @@ function setupSheet(){
   const SECS=[
     {k:'ETF',t:'ETF & actions',ic:'etf',col:'--c2',q:'Nombre de parts',opts:ETF_LIST.map(([n,isin,sy,ex,cu])=>({id:'E'+sy,l:n.replace(/ UCITS ETF/,''),sub:sy+' · '+ex,make:q=>({name:n,isin,symbol:sy,exchange:ex,currency:cu,holder:'App bancaire',qty:q,buyPrice:0,price:0})}))},
     {k:'Crypto',t:'Cryptos',ic:'coin',col:'--c4',q:'Quantité',opts:CRYPTO_LIST.map(([n,sy,id])=>({id:'C'+id,l:n,sub:sy,make:q=>({name:n,cgId:id,qty:q,buyPrice:0,price:0})}))},
-    {k:'3e pilier',t:'3e pilier',ic:'shield',col:'--c3',q:'Solde actuel',money:true,named:true,opts:[{id:'P1',l:'3a en banque',make:(q,nm)=>({provider:nm||'3a banque',type:'3a banque',balance:q,ytd:0})},{id:'P2',l:'3a en assurance',make:(q,nm)=>({provider:nm||'3a assurance',type:'3a assurance',balance:q,ytd:0})},{id:'P3',l:'Un autre 3a',make:(q,nm)=>({provider:nm||'3a',type:'3a banque',balance:q,ytd:0})}]},
+    {k:'3e pilier',t:'3e pilier',ic:'shield',col:'--c3',q:'Solde actuel',money:true,named:true,opts:[{id:'P1',l:'3a en banque',make:(q,nm)=>({provider:nm||'3a banque',type:'3a banque',balance:q,deposited:q,ytd:0})},{id:'P2',l:'3a en assurance',make:(q,nm)=>({provider:nm||'3a assurance',type:'3a assurance',balance:q,deposited:q,ytd:0})},{id:'P3',l:'Un autre 3a',make:(q,nm)=>({provider:nm||'3a',type:'3a banque',balance:q,deposited:q,ytd:0})}]},
     {k:'Épargne',t:'Épargne',ic:'piggy',col:'--c1',q:'Solde actuel',money:true,named:true,opts:[{id:'S1',l:'Compte épargne',make:(q,nm)=>({name:nm||'Compte épargne',bank:'',balance:q,rate:0})},{id:'S2',l:'Réserve d\'urgence',make:(q,nm)=>({name:nm||'Réserve d\'urgence',bank:'',balance:q,rate:0})}]}];
   const sel={}, filt={};
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
