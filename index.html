@@ -555,6 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
+const APP_VER='47';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -2422,6 +2423,7 @@ function viewSettings(m){
   const io=document.createElement('div'); io.className='row';
   io.innerHTML=`<button class="btn small" id="exp">Sauvegarder</button><label class="btn ghost small">Restaurer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small dang" id="reset">Tout effacer sur cet appareil</button>`;
   m.appendChild(card(ico('wallet',18)+' Données',io,`<p class="note">${cloudRef?'Dans l\'aperçu Claude, tes données sont aussi gardées dans ton espace privé Claude.':'Tes données restent uniquement dans ce navigateur, sur cet appareil. Si tu vides le navigateur ou changes de téléphone, elles disparaissent.'} Les clés API et le mot de passe ne sont jamais dans la sauvegarde.</p><p class="note"><b>Sauvegarder</b> télécharge un fichier avec tous tes chiffres. <b>Restaurer</b> le recharge (par ex. sur un nouveau téléphone). Dernière sauvegarde : <b>${D.lastBackup?new Date(D.lastBackup).toLocaleDateString('fr-CH'):'jamais'}</b>.</p>`));
+  m.insertAdjacentHTML('beforeend',`<p class="note" style="text-align:center;margin:8px 0 24px">Mon Budget · version ${APP_VER}</p>`);
   $('#exp').onclick=()=>exportBackup();
   $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); setTimeout(()=>refreshPrices({silent:true}),400); }catch(err){ toast('Fichier invalide'); } }); };
   $('#pxHist').onclick=async()=>{ toast('Récupération des cours passés…'); await fetchPriceHistory(false); save(); render(); };
