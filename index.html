@@ -344,6 +344,7 @@ nav button.active svg{animation:pop .4s var(--ease)}
 .stq{padding:10px 12px;font-size:15px}.strow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}.strow b{flex:1;min-width:120px;font-size:14px}.strow .prefin input{width:110px}.stn{flex:1 1 100%;order:3;padding:9px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-size:15px}
 .hometg{margin-bottom:12px}.mnav{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}.mnav b{font-size:17px}.mnav button{width:40px;height:40px;border-radius:50%;border:0;background:var(--card);color:var(--text);font-size:22px;cursor:pointer;box-shadow:0 2px 6px #0001}.mnav button:disabled{opacity:.3}
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.mgrid>div{background:#ffffff1f;border-radius:14px;padding:8px 10px;min-width:0}.mgrid small{display:block;opacity:.85;font-size:12px}.mgrid b{display:block;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fxrow .fxk{grid-column:1;padding:8px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--chip);color:var(--text);font:inherit;font-size:14px}
 .alrt{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:color-mix(in srgb,var(--tc) 10%,var(--card));border:1.5px solid color-mix(in srgb,var(--tc) 28%,transparent);cursor:pointer}
 .alrt .ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--tc)}.alrt>div{flex:1;min-width:0}.alrt b{display:block;font-size:14px;line-height:1.3}.alrt small{display:block;color:var(--muted);font-size:12px;line-height:1.3;margin-top:2px}.alrt .btn{flex:none;background:var(--tc)}
 .demob .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.demob span:nth-child(2){flex:1;line-height:1.35}
@@ -715,7 +716,7 @@ function calc(){
   const etfCost=D.etfs.reduce((a,r)=>a+toBase((+r.qty||0)*(+r.buyPrice||0),r.currency),0);
   const p3=D.pillar3.reduce((a,r)=>a+(+r.balance||0),0);
   const p3ytd=D.pillar3.reduce((a,r)=>a+(+r.ytd||0),0);
-  const cryVal=D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.price||0),0);
+  const cryVal=D.cryptos.reduce((a,r)=>a+((+r.qty||0)*(+r.price||0)||(+r.valueInit||0)),0);
   const cryCost=D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
   const other=0, debt=0; // biens et dettes retirés de l'app
   const gross=savings+etfVal+p3+cryVal+other;
@@ -729,7 +730,8 @@ function calc(){
   return {incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
     emergencyMonths:monthlyExp?savings/monthlyExp:0};
 }
-function taxYear(y){ return D.taxes.find(t=>+t.year===+y); }
+function taxYear(y){ const t=D.taxes.find(t=>+t.year===+y); if(t){ if(t.dueE==null){ t.dueE=+t.due||0; t.dueF=0; } t.payments.forEach(p=>{ if(!p.kind) p.kind='État'; }); } return t; }
+const TAXK=['État','Fédéral']; let taxK='all';
 /* Rendements de référence, tirés de l'historique des marchés (estimations prudentes, pas des promesses) */
 const PROFILES={
   us:{label:'Actions USA (S&P 500)',hist:'≈ 10 %/an en dollars depuis les années 1950, ≈ 12 %/an sur les 10 dernières années',p:2.5,m:6.5,f:9},
@@ -1166,8 +1168,9 @@ function wCrypto(m,c){
   const P=CAT_COLORS();
   m.insertAdjacentHTML('beforeend',sumCard('--c4','coin','Crypto',money(c.cryVal),`Investi ${money(c.cryCost)} · ${pill((c.cryVal/c.cryCost-1)*100)} · ${fmt(c.cryVal/c.gross*100,1)} % du patrimoine${planLine('Crypto')}`));
   m.appendChild(evoCard('crypto',c.cryVal,'--c4'));
-  const items=D.cryptos.map((r,i)=>({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>+D.cryptos[x.idx].qty>0);
-  const cfav=D.cryptos.map((r,i)=>({idx:i,q:+r.qty,name:r.name,sub:esc(((CRYPTO_LIST.find(x=>x[2]===r.cgId)||[])[1])||r.cgId||''),price:+r.price,cur:D.settings.currency,chg:r.chg})).filter(x=>!(x.q>0));
+  const own=r=>+r.qty>0||+r.valueInit>0;
+  const items=D.cryptos.map((r,i)=>!(+r.qty>0)&&+r.valueInit>0?({idx:i,name:r.name,sub:'quantité calculée au prochain chargement des cours',value:+r.valueInit,perf:null,color:P[(i+3)%8]}):({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>own(D.cryptos[x.idx]));
+  const cfav=D.cryptos.map((r,i)=>({idx:i,q:+r.qty,name:r.name,sub:esc(((CRYPTO_LIST.find(x=>x[2]===r.cgId)||[])[1])||r.cgId||''),price:+r.price,cur:D.settings.currency,chg:r.chg})).filter(x=>!own(D.cryptos[x.idx]));
   if(items.filter(x=>x.value>0).length>1) m.appendChild(donutCard('Répartition',items.filter(x=>x.value>0).map(x=>({label:x.name,value:x.value,color:x.color})),money(c.cryVal),'total'));
   m.appendChild(section('Mes cryptos',items.length?posList(items,'Crypto'):'<p class="note" style="margin:0">Aucune crypto détenue pour l\'instant.</p>'));
   m.appendChild(favCard('Favoris · cours actuels',cfav,'Crypto','+ Suivre une crypto'));
@@ -1293,31 +1296,39 @@ function catSheet(cat){
     options:{maintainAspectRatio:false,animation:{duration:350},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v,0)}}}}});
 }
 function taxSheet(){
-  if(!D.taxes.length) D.taxes.push({year:new Date().getFullYear(),due:0,payments:[]});
+  if(!D.taxes.length) D.taxes.push({year:new Date().getFullYear(),due:0,dueE:0,dueF:0,payments:[]});
   if(!taxYear(taxSel)) taxSel=D.taxes[D.taxes.length-1].year;
-  const t=taxYear(taxSel); const y=+t.year; let due=+t.due||0; let pays=t.payments.map(p=>({...p})); let editing=false, dirty=false;
+  const t=taxYear(taxSel); const y=+t.year; let dues={'État':+t.dueE||0,'Fédéral':+t.dueF||0}; let pays=t.payments.map(p=>({...p})); let editing=false, dirty=false;
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
   const yrs=[...D.taxes].sort((a,b)=>a.year-b.year).map(x=>`<button class="${+x.year===y?'on':''}" data-y="${x.year}">${x.year}</button>`).join('')+'<button data-y="new">+ année</button>';
   body.innerHTML=`<div class="shh"><h2>Impôts</h2><button class="x" aria-label="Fermer">×</button></div><div class="seg" id="txY">${yrs}</div>
+    <div class="seg" id="txK"></div>
     <div id="txSit"></div><div class="chart" style="height:200px;margin-top:10px"><canvas id="txCv"></canvas></div>
     <p class="note" style="margin:4px 0 0">Trait plein : déjà payé · pointillés rouges : montant à atteindre · pointillés gris : rythme régulier.</p>
     <div class="sh2"><h3 class="sub" style="margin:0">Montant dû et paiements</h3><button class="link" id="txEd">Modifier</button></div><div id="txBox"></div>
     <button class="btn" id="txOk" style="width:100%;margin-top:16px">Valider</button>`;
   body.querySelector('.x').onclick=closeSheet;
-  body.querySelectorAll('#txY button').forEach(b=>b.onclick=()=>{ if(b.dataset.y==='new'){ const ny=Math.max(...D.taxes.map(x=>+x.year))+1; D.taxes.push({year:ny,due:+t.due||0,payments:[]}); taxSel=ny; save(); } else taxSel=+b.dataset.y; taxSheet(); });
-  const drawSit=()=>{
-    const paid=pays.reduce((a,p)=>a+(+p.amount||0),0), rest=due-paid; const now=new Date(), left=y===now.getFullYear()?12-now.getMonth():y>now.getFullYear()?12:0;
-    $('#txSit').innerHTML=`<div class="sitg"><div><small>Montant dû</small><b>${money(due)}</b></div><div><small>Déjà payé</small><b>${money(paid)}</b></div><div><small>${rest>=0?'Reste':'Trop payé'}</small><b class="${rest>0?'neg':'pos'}">${money(Math.abs(rest))}</b></div></div>${rest>0&&left?`<p class="note" style="margin:6px 0 0">Environ ${money(rest/left)} par mois pour solder d'ici fin ${y}.</p>`:''}`; };
+  body.querySelectorAll('#txY button').forEach(b=>b.onclick=()=>{ if(b.dataset.y==='new'){ const ny=Math.max(...D.taxes.map(x=>+x.year))+1; D.taxes.push({year:ny,due:+t.due||0,dueE:+t.dueE||0,dueF:+t.dueF||0,payments:[]}); taxSel=ny; save(); } else taxSel=+b.dataset.y; taxSheet(); });
+  const kb=$('#txK'); [['all','Les deux'],['État','Impôt de l\'État'],['Fédéral','Impôt fédéral']].forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===taxK) b.className='on'; b.onclick=()=>{ taxK=k; kb.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); draw(); }; kb.appendChild(b); });
+  const inK=p=>taxK==='all'||(p.kind||'État')===taxK;
+  const dueK=()=>taxK==='all'?dues['État']+dues['Fédéral']:dues[taxK];
+  const drawSit=()=>{ const due=dueK();
+    const paid=pays.filter(inK).reduce((a,p)=>a+(+p.amount||0),0), rest=due-paid; const now=new Date(), left=y===now.getFullYear()?12-now.getMonth():y>now.getFullYear()?12:0;
+    $('#txSit').innerHTML=`<div class="sitg"><div><small>Montant dû</small><b>${money(due)}</b></div><div><small>Déjà payé</small><b>${money(paid)}</b></div><div><small>${rest>=-0.005?'Reste':'Trop payé'}</small><b class="${rest>0.005?'neg':'pos'}">${money(Math.abs(rest)<0.005?0:Math.abs(rest))}</b></div></div>${rest>0.005&&left?`<p class="note" style="margin:6px 0 0">Environ ${money(rest/left)} par mois pour solder d'ici fin ${y}.</p>`:''}`; };
   const draw=()=>{ drawSit();
-    const bx=$('#txBox');
-    if(!editing){ $('#txEd').textContent='Modifier'; bx.innerHTML=`<div class="kv"><span>Montant dû pour ${y}</span><b>${money(due)}</b></div>`+(pays.length?`<div class="tl">${[...pays].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(p=>`<div class="te"><span class="td">${p.date?new Date(p.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short'}):''}</span><span class="tn">${esc(p.label||'Paiement')}</span><b>${money(p.amount)}</b></div>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">Aucun paiement. Ajoute-les avec le bouton + (Dépense, catégorie Impôts).</p>'); }
+    const bx=$('#txBox'); const shown=pays.filter(inK);
+    if(!editing){ $('#txEd').textContent='Modifier';
+      bx.innerHTML=(taxK==='all'?TAXK.map(k=>`<div class="kv"><span>Dû ${k==='État'?'à l\'État':'à la Confédération'} pour ${y}</span><b>${money(dues[k])}</b></div>`).join(''):`<div class="kv"><span>Montant dû pour ${y}</span><b>${money(dues[taxK])}</b></div>`)
+      +(shown.length?`<div class="tl">${[...shown].sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(p=>`<div class="te"><span class="td">${p.date?new Date(p.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'}):''}</span><span class="tn">${esc(p.label||'Paiement')}${taxK==='all'?` <small class="note">· ${p.kind==='Fédéral'?'fédéral':'État'}</small>`:''}</span><b class="${+p.amount<0?'pos':''}">${money(p.amount)}</b></div>`).join('')}</div>`:'<p class="note" style="margin:6px 0 0">Aucun paiement. Ajoute-les avec le bouton + (Dépense, catégorie Impôts).</p>'); }
     else { $('#txEd').textContent='Terminé';
-      bx.innerHTML=`<label class="f">Montant total dû pour ${y}<div class="money"><input id="txDue" type="number" inputmode="decimal" step="any" value="${due||''}"><em>${esc(D.settings.currency)}</em></div></label>`+pays.map((p,j)=>`<div class="fxrow" data-j="${j}"><input class="fxd" type="date" value="${esc(p.date||'')}"><div class="money fxa"><input type="number" inputmode="decimal" step="any" value="${+p.amount||''}"><em>${esc(D.settings.currency)}</em></div><button class="fxdel" aria-label="Supprimer">×</button></div>`).join('')+'<button class="more" id="txAdd" style="width:100%">+ Ajouter un paiement</button>';
-      $('#txDue').oninput=e=>{ due=parseFloat(e.target.value)||0; dirty=true; drawSit(); drawChart(); };
-      bx.querySelectorAll('.fxrow').forEach(r=>{ const p=pays[+r.dataset.j]; r.querySelector('.fxd').onchange=e=>{ p.date=e.target.value; dirty=true; drawChart(); }; r.querySelector('.fxa input').oninput=e=>{ p.amount=parseFloat(e.target.value)||0; dirty=true; drawSit(); drawChart(); }; r.querySelector('.fxdel').onclick=()=>{ pays.splice(+r.dataset.j,1); dirty=true; draw(); }; });
-      $('#txAdd').onclick=()=>{ pays.push({date:today(),label:'Paiement '+(pays.length+1),amount:0}); dirty=true; draw(); }; }
+      bx.innerHTML=TAXK.map(k=>`<label class="f">Montant dû ${k==='État'?'à l\'État (canton + commune)':'à la Confédération (IFD)'} pour ${y}<div class="money"><input class="txDueI" data-k="${k}" ${k==='État'?'id="txDue"':''} type="number" inputmode="decimal" step="any" value="${dues[k]||''}"><em>${esc(D.settings.currency)}</em></div></label>`).join('')
+        +'<p class="note" style="margin:0 0 6px">Un remboursement s\'écrit en négatif (ex. −860).</p>'
+        +pays.map((p,j)=>`<div class="fxrow" data-j="${j}"><input class="fxd" type="date" value="${esc(p.date||'')}"><div class="money fxa"><input type="number" inputmode="decimal" step="any" value="${+p.amount||''}"><em>${esc(D.settings.currency)}</em></div><button class="fxdel" aria-label="Supprimer">×</button><select class="fxk">${TAXK.map(k=>`<option${(p.kind||'État')===k?' selected':''}>${k}</option>`).join('')}</select></div>`).join('')+'<button class="more" id="txAdd" style="width:100%">+ Ajouter un paiement</button>';
+      bx.querySelectorAll('.txDueI').forEach(i=>i.oninput=e=>{ dues[i.dataset.k]=parseFloat(e.target.value)||0; dirty=true; drawSit(); drawChart(); });
+      bx.querySelectorAll('.fxrow').forEach(r=>{ const p=pays[+r.dataset.j]; r.querySelector('.fxd').onchange=e=>{ p.date=e.target.value; dirty=true; drawChart(); }; r.querySelector('.fxa input').oninput=e=>{ p.amount=parseFloat(e.target.value)||0; dirty=true; drawSit(); drawChart(); }; r.querySelector('.fxk').onchange=e=>{ p.kind=e.target.value; dirty=true; drawSit(); drawChart(); }; r.querySelector('.fxdel').onclick=()=>{ pays.splice(+r.dataset.j,1); dirty=true; draw(); }; });
+      $('#txAdd').onclick=()=>{ pays.push({date:today(),label:'Paiement '+(pays.length+1),amount:0,kind:taxK==='Fédéral'?'Fédéral':'État'}); dirty=true; draw(); }; }
     drawChart(); };
-  const drawChart=()=>{ const cum=MONTHS_FR.map((_,i)=>{ const mk=y+'-'+String(i+1).padStart(2,'0'); if(mk>ym(today())&&y>=new Date().getFullYear()) return null; return pays.filter(p=>ym(p.date||'')<=mk).reduce((a,p)=>a+(+p.amount||0),0); });
+  const drawChart=()=>{ const due=dueK(), ps=pays.filter(inK); const cum=MONTHS_FR.map((_,i)=>{ const mk=y+'-'+String(i+1).padStart(2,'0'); if(mk>ym(today())&&y>=new Date().getFullYear()) return null; return ps.filter(p=>ym(p.date||'')<=mk).reduce((a,p)=>a+(+p.amount||0),0); });
     if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
     sheetChart=new Chart($('#txCv'),{type:'line',data:{labels:MONTHS_FR,datasets:[
         {label:'Payé',data:cum,borderColor:css('--c3'),backgroundColor:css('--c3')+'22',fill:true,stepped:true,pointRadius:3,borderWidth:2.5},
@@ -1325,7 +1336,7 @@ function taxSheet(){
         {label:'Rythme régulier',data:MONTHS_FR.map((_,i)=>Math.round(due*(i+1)/12)),borderColor:css('--muted'),borderDash:[2,4],borderWidth:1.2,pointRadius:0,fill:false}]},
       options:{maintainAspectRatio:false,animation:{duration:300},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{filter:x=>x.raw!=null,callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v%1000?1:0)+'k'}}}}}); };
   $('#txEd').onclick=()=>{ editing=!editing; draw(); };
-  $('#txOk').onclick=()=>{ if(dirty){ t.due=due; t.payments=pays.filter(p=>(+p.amount||0)>0).map((p,i)=>({date:p.date||today(),label:p.label||'Paiement '+(i+1),amount:+p.amount})); save(); render(); toast('Modifications enregistrées'); } closeSheet(); };
+  $('#txOk').onclick=()=>{ if(dirty){ t.dueE=dues['État']; t.dueF=dues['Fédéral']; t.due=t.dueE+t.dueF; t.payments=pays.filter(p=>(+p.amount||0)!==0).map((p,i)=>({date:p.date||today(),label:p.label||((+p.amount<0)?'Remboursement':'Paiement '+(i+1)),amount:+p.amount,kind:p.kind||'État'})); save(); render(); toast('Modifications enregistrées'); } closeSheet(); };
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
   draw();
 }
@@ -1498,7 +1509,7 @@ function closeSheet(){ $('#sheetWrap').classList.add('hidden'); $('#sheetWrap .s
 let sheetChart=null;
 $('#sheetWrap').addEventListener('click',e=>{ if(e.target.id==='sheetWrap') closeSheet(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
-$('#main').addEventListener('click',e=>{ const tr=e.target.closest('[data-trade]'); if(tr){ tradeSheet(null,+tr.dataset.trade); return; } const cn=e.target.closest('[data-coin]'); if(cn){ coinSheet(+cn.dataset.coin); return; } const tx=e.target.closest('[data-tx]'); if(tx){ budgetSheet('Dépense',+tx.dataset.tx); return; } const fxe=e.target.closest('[data-fx]'); if(fxe){ fixedSheet(+fxe.dataset.fx); return; } const itx=e.target.closest('[data-itx]'); if(itx){ incomeTxSheet(+itx.dataset.itx); return; } const r=e.target.closest('[data-edit]'); if(!r) return; const [k,i]=r.dataset.edit.split(':'); if(k==='Revenu'){ incomeSheet(+i); return; } if((k==='ETF'||k==='Crypto')&&+(D[WLIST[k]][+i]||{}).qty>0){ posSheet(k,+i); return; } if(k==='ETF'){ etfSheet(+i); return; } wealthSheet(k,+i); });
+$('#main').addEventListener('click',e=>{ const tr=e.target.closest('[data-trade]'); if(tr){ tradeSheet(null,+tr.dataset.trade); return; } const cn=e.target.closest('[data-coin]'); if(cn){ coinSheet(+cn.dataset.coin); return; } const tx=e.target.closest('[data-tx]'); if(tx){ budgetSheet('Dépense',+tx.dataset.tx); return; } const fxe=e.target.closest('[data-fx]'); if(fxe){ fixedSheet(+fxe.dataset.fx); return; } const itx=e.target.closest('[data-itx]'); if(itx){ incomeTxSheet(+itx.dataset.itx); return; } const r=e.target.closest('[data-edit]'); if(!r) return; const [k,i]=r.dataset.edit.split(':'); if(k==='Revenu'){ incomeSheet(+i); return; } if((k==='ETF'||k==='Crypto')&&(+(D[WLIST[k]][+i]||{}).qty>0||+(D[WLIST[k]][+i]||{}).valueInit>0)){ posSheet(k,+i); return; } if(k==='ETF'){ etfSheet(+i); return; } wealthSheet(k,+i); });
 function cats(){ return [...new Set([...D.expenses.map(e=>e.category),...D.extra.map(e=>e.category)].filter(Boolean))]; }
 function field(f,vals){
   const w=document.createElement('label'); w.className='ff';
@@ -1660,6 +1671,7 @@ function budgetSheet(type,idx){
         {k:'category',label:'Catégorie',type:'select',options:opts,def:dcat,rebuildOnChange:true},
         {k:'newcat',label:'Nouvelle catégorie',ph:t==='Revenu'?'Ex. Location, dividendes…':'Ex. Animaux, Enfants…',req:true,show:v=>v.category===NEWCAT},
         {k:'amount',label:'Montant',type:'money',req:true},
+        ...(t!=='Revenu'&&v.category==='Impôts'&&!editing?[{k:'taxk',label:'Quel impôt ?',type:'seg',options:['État','Fédéral'],def:'État'}]:[]),
         ...(editing?[]:[{k:'monthly',label:'Mensualité',type:'seg',options:['Une fois','Chaque mois'],def:'Une fois',rebuildOnChange:true}]),
         ...(t==='Revenu'&&!editing&&v.monthly!=='Chaque mois'?[{k:'month',label:'Mois concerné (ex. salaire de quel mois ?)',type:'select',options:()=>monthOpts().map(x=>x[1]),def:monthOpts()[1][1]}]
           :[{k:'date',label:v.monthly==='Chaque mois'?'À partir du':'Date',type:'date',def:today()}])]; },
@@ -1673,9 +1685,9 @@ function budgetSheet(type,idx){
         else { const mk=(monthOpts().find(x=>x[1]===v.month)||[ym(today())])[0]; D.incomeTx.push({date:today(),month:mk,category:cat,amount:amt_}); msg=cat+' de '+monthName(mk,true)+' ajouté'; }
         budgetSub='inc';
       } else if(cat==='Impôts'){
-        const y=+date.slice(0,4); let tx=taxYear(y); if(!tx){ tx={year:y,due:0,payments:[]}; D.taxes.push(tx); }
-        if(monthly){ tx.due=amt_*12; msg='Impôts '+y+' : '+money(amt_)+' par mois'; }
-        else { tx.payments.push({date,label:'Paiement '+(tx.payments.length+1),amount:amt_}); msg='Paiement d\'impôts ajouté'; }
+        const y=+date.slice(0,4), kk=v.taxk||'État'; let tx=taxYear(y); if(!tx){ D.taxes.push({year:y,due:0,dueE:0,dueF:0,payments:[]}); tx=taxYear(y); }
+        if(monthly){ if(kk==='Fédéral') tx.dueF=amt_*12; else tx.dueE=amt_*12; tx.due=(+tx.dueE||0)+(+tx.dueF||0); msg='Impôt '+(kk==='Fédéral'?'fédéral':'de l\'État')+' '+y+' : '+money(amt_)+' par mois'; }
+        else { tx.payments.push({date,label:'Paiement '+(tx.payments.length+1),amount:amt_,kind:kk}); msg='Paiement d\'impôt '+(kk==='Fédéral'?'fédéral':'de l\'État')+' ajouté'; }
         taxSel=y; budgetSub='exp'; expCat='Impôts';
       } else if(monthly){ D.expenses.push({label:cat,category:cat,amount:amt_,freq:'mensuel',since:date}); msg='Dépense mensuelle ajoutée'; if(budgetSub==='inc') budgetSub='exp'; }
       else { const rec={date,category:cat,label:editing&&D.tx[idx].category===cat?D.tx[idx].label:cat,amount:amt_}; if(editing) D.tx[idx]=rec; else D.tx.push(rec); msg=editing?'Dépense modifiée':'Dépense ajoutée'; if(budgetSub==='inc') budgetSub='exp'; }
@@ -1705,7 +1717,7 @@ async function posSeries(kind,r,days){ // → {cur, pts:[[ms,price]]}
 function posSheet(kind,idx){
   const r=D[WLIST[kind]][idx]; if(!r) return; const isC=kind==='Crypto';
   const cur=isC?D.settings.currency:r.currency; const q=+r.qty||0, bp=+r.buyPrice||0, pr=+r.price||0;
-  const val=q*pr, cost=q*bp, gain=val-cost, gp=cost?(val/cost-1)*100:null;
+  const val=q*pr||+r.valueInit||0, cost=q*bp, gain=val-cost, gp=cost?(val/cost-1)*100:null;
   const trades=(D.trades||[]).filter(t=>t.kind===kind&&t.ref===r.name);
   const bought=trades.filter(t=>t.type==='Achat').reduce((a,t)=>a+(+t.amount||0),0), sold=trades.filter(t=>t.type==='Vente').reduce((a,t)=>a+(+t.amount||0),0);
   const tot=isC?calc().cryVal:calc().etfVal, share=tot?toBase(val,cur)/tot*100:0;
@@ -2411,7 +2423,7 @@ function viewSettings(m){
   io.innerHTML=`<button class="btn small" id="exp">Sauvegarder</button><label class="btn ghost small">Restaurer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small dang" id="reset">Tout effacer sur cet appareil</button>`;
   m.appendChild(card(ico('wallet',18)+' Données',io,`<p class="note">${cloudRef?'Dans l\'aperçu Claude, tes données sont aussi gardées dans ton espace privé Claude.':'Tes données restent uniquement dans ce navigateur, sur cet appareil. Si tu vides le navigateur ou changes de téléphone, elles disparaissent.'} Les clés API et le mot de passe ne sont jamais dans la sauvegarde.</p><p class="note"><b>Sauvegarder</b> télécharge un fichier avec tous tes chiffres. <b>Restaurer</b> le recharge (par ex. sur un nouveau téléphone). Dernière sauvegarde : <b>${D.lastBackup?new Date(D.lastBackup).toLocaleDateString('fr-CH'):'jamais'}</b>.</p>`));
   $('#exp').onclick=()=>exportBackup();
-  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); }catch(err){ toast('Fichier invalide'); } }); };
+  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); setTimeout(()=>refreshPrices({silent:true}),400); }catch(err){ toast('Fichier invalide'); } }); };
   $('#pxHist').onclick=async()=>{ toast('Récupération des cours passés…'); await fetchPriceHistory(false); save(); render(); };
   $('#clrHist').onclick=()=>{ D.history=D.history.filter(h=>!h.demo); D.tx=D.tx.filter(t=>!t.demo); D.demoHistory=true; save(); render(); toast('Exemples effacés'); };
   $('#reset').onclick=e=>{ const b=e.currentTarget; if(!b._armed){ b._armed=true; b.textContent='Touche encore pour tout effacer'; setTimeout(()=>{ b._armed=false; b.textContent='Tout effacer sur cet appareil'; },4000); return; }
@@ -2470,7 +2482,7 @@ async function refreshPrices(opt={}){
       const r=await fetch(cgUrl(`simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${vs}&include_24hr_change=true`));
       if(!r.ok) throw new Error(httpMsg(r.status,'CoinGecko'));
       const j=await r.json();
-      let nf=[]; D.cryptos.forEach(c=>{ if(j[c.cgId]?.[vs]){ c.price=j[c.cgId][vs]; const ch=j[c.cgId][vs+'_24h_change']; c.chg=ch!=null?Math.round(ch*10)/10:null; c.updated=now; ok++; } else nf.push(c.name); }); if(nf.length) err.push('Crypto sans cours : '+nf.join(', '));
+      let nf=[]; D.cryptos.forEach(c=>{ if(j[c.cgId]?.[vs]){ c.price=j[c.cgId][vs]; if(c.valueInit&&!(+c.qty>0)){ c.qty=r8(c.valueInit/c.price); delete c.valueInit; } const ch=j[c.cgId][vs+'_24h_change']; c.chg=ch!=null?Math.round(ch*10)/10:null; c.updated=now; ok++; } else nf.push(c.name); }); if(nf.length) err.push('Crypto sans cours : '+nf.join(', '));
     }catch(e){ err.push('CoinGecko : '+(e.message==='Failed to fetch'?'pas de connexion ou accès bloqué':e.message)); }
   }
   if(s.eodKey){
@@ -2616,7 +2628,7 @@ function startEmpty(){ FIRST_RUN=false; D.isDemo=false; const keep={...D.setting
 function startDemo(){ D=structuredClone(SAMPLE); D._v8cry=true; D.isDemo=true; D.tx=demoTx(); D.history=demoHistory(); D.demoHistory=true; hideWelcome(); goto('home'); }
 function quitDemo(){ D=emptyData(); FIRST_RUN=true; closeSheet(); render(); showWelcome(); }
 $('#wStart').onclick=startEmpty; $('#wDemo').onclick=startDemo;
-$('#wImp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; FIRST_RUN=false; hideWelcome(); save(); goto('home'); toast('Sauvegarde importée'); }catch(err){ toast('Fichier invalide'); } }); };
+$('#wImp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then(t=>{ try{ const keep={}; LOCAL_ONLY.forEach(k=>keep[k]=D.settings[k]); D=merge(structuredClone(SAMPLE),JSON.parse(t)); LOCAL_ONLY.forEach(k=>{ if(keep[k]) D.settings[k]=keep[k]; }); D.isDemo=false; FIRST_RUN=false; hideWelcome(); save(); goto('home'); toast('Sauvegarde importée'); setTimeout(()=>refreshPrices({silent:true}),400); }catch(err){ toast('Fichier invalide'); } }); };
 
 /* Tirer vers le bas pour actualiser les cours */
 (function(){ const ind=$('#ptr'); let y0=null, dy=0, busy=false;
