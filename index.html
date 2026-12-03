@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='55';
+const APP_VER='56';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -924,8 +924,9 @@ function renderNav(){
 function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='home'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>budgetChooser();
-  const f2=$('#fab2'); const on2=false; f2.classList.toggle('hidden',!on2); f2.classList.toggle('solo',!on); f2.innerHTML=ico('etf',24);
-  f2.onclick=()=>current==='budget'?budgetStatsSheet():statsSheet(current==='wealth'?({savings:'Épargne',etf:'ETF',p3:'3e pilier',crypto:'Crypto'}[wealthSub]||'Total'):'Total'); }
+  const f2=$('#fab2'); f2.classList.toggle('hidden',!on); f2.classList.remove('solo'); f2.setAttribute('aria-label','Prendre un ticket en photo'); f2.title='Ticket en photo';
+  f2.innerHTML='<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+  f2.onclick=scanReceipt; }
 
 /* ============ Accueil ============ */
 let homeView='total'; try{ homeView=localStorage.getItem(KEY+'.hv')||'total'; }catch(e){}
@@ -1620,11 +1621,10 @@ const INC_CATS=['Salaire','13e salaire','Bonus','Loyer encaissé','Remboursement
 function incCatList(){ return [...new Set([...INC_CATS.filter(x=>x!=='Autre'),...D.income.map(r=>r.label),...(D.incomeTx||[]).map(r=>r.category)].filter(Boolean)),'Autre']; }
 function budgetChooser(){
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.remove('tall');
-  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2">
+  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2 three">
     <button data-t="Dépense" style="--tc:var(--c5)"><span class="ti">${ico('wallet',26)}</span><b>Dépense</b></button>
     <button data-t="Revenu" style="--tc:var(--c2)"><span class="ti">${ico('budget',26)}</span><b>Revenu</b></button>
-    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button>
-    <button data-t="Scan" style="--tc:var(--c6)"><span class="ti" style="font-size:26px">📷</span><b>Ticket photo</b></button></div>`;
+    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button></div>`;
   body.querySelector('.x').onclick=closeSheet;
   body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='Scan'?scanReceipt():b.dataset.t==='Inv'?investChooser():b.dataset.t==='Solde'?soldeSheet():budgetSheet(b.dataset.t));
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
