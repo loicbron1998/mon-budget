@@ -398,7 +398,7 @@ html,body{overscroll-behavior-y:contain}
 .fps{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--accent);font-weight:700;font-size:18px;flex:none}.fpo.on .fps{color:#f5b400;background:color-mix(in srgb,#f5b400 16%,transparent)}
 .cndesc p{margin:0 0 8px;line-height:1.5;font-size:14.5px}
 .chart{position:relative}
-.hspark{height:64px;margin:10px -4px 4px}
+.hspark{height:64px;margin:10px -4px 4px}.hero .hper{margin-top:8px}
 .invrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
 .inv{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:18px;padding:10px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);min-width:0;transition:transform .2s var(--ease)}
 .inv:active{transform:scale(.96)}
@@ -450,7 +450,7 @@ html,body{overscroll-behavior-y:contain}
  <button class="ib cur" id="curBtn" title="Changer de devise" aria-label="Changer de devise"></button>
   <button class="ib" id="hideBtn" title="Masquer les montants" aria-label="Masquer les montants"></button>
   <button class="ib hidden" id="refreshBtn" title="Actualiser les cours" aria-label="Actualiser les cours"></button>
-  <button class="ib" id="lockNow" title="Verrouiller" aria-label="Verrouiller"></button>
+  <button class="ib hidden" id="lockNow" title="Verrouiller" aria-label="Verrouiller" style="display:none"></button>
   <button class="ib" id="gearBtn" title="Réglages" aria-label="Réglages"></button>
 </header>
 <nav id="nav"></nav>
@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='47';
+const APP_VER='50';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -585,9 +585,9 @@ function demoHistory(){ // historique d'exemple sur 5 ans (par placement), effa�
 const PERIODS=[['1S',7,'1 semaine'],['1M',30,'1 mois'],['3M',91,'3 mois'],['1A',365,'1 an'],['5A',1826,'5 ans']];
 let period='1M'; try{ period=localStorage.getItem(KEY+'.period')||'1M'; }catch(e){}
 function periodDays(){ return (PERIODS.find(p=>p[0]===period)||PERIODS[1])[1]; }
-function histWindow(){ const from=new Date(Date.now()-periodDays()*864e5).toISOString().slice(0,10); return D.history.filter(h=>h.date>=from); }
-function change(key,current){ // variation sur la période choisie
-  if(!D.history.length) return null; const from=new Date(Date.now()-periodDays()*864e5).toISOString().slice(0,10);
+function histWindow(days){ const from=new Date(Date.now()-(days||periodDays())*864e5).toISOString().slice(0,10); return D.history.filter(h=>h.date>=from); }
+function change(key,current,days){ // variation sur la période choisie
+  if(!D.history.length) return null; const from=new Date(Date.now()-(days||periodDays())*864e5).toISOString().slice(0,10);
   let base=null; for(const h of D.history){ if(h.date<=from) base=h; else break; }
   let partial=false; if(!base){ base=D.history[0]; partial=true; }
   if(base.date===today()||base[key]==null) return null;
@@ -595,10 +595,13 @@ function change(key,current){ // variation sur la période choisie
 function periodBar(light){ const w=document.createElement('div'); w.className='seg'+(light?' light':'');
   PERIODS.forEach(([k,,l])=>{ const b=document.createElement('button'); b.textContent=k.replace('S',' sem').replace('M',' m').replace('A',' an'+(k==='5A'?'s':'')); b.title=l; if(k===period)b.className='on';
     b.onclick=()=>{ period=k; try{localStorage.setItem(KEY+'.period',k)}catch(e){}; render(); }; w.appendChild(b); }); return w; }
-function changeLine(key,current,light){ const ch=change(key,current); const lbl=(PERIODS.find(p=>p[0]===period)||[])[2];
+function changeLine(key,current,light,days,label){ const ch=change(key,current,days); const lbl=label||(PERIODS.find(p=>p[0]===period)||[])[2];
   if(!ch) return `<span class="note">Pas encore d'historique sur ${lbl}</span>`;
   const t=`${ch.d>=0?'▲ +':'▼ −'}${money(Math.abs(ch.d))}${ch.p!=null?` (${ch.d>=0?'+':'−'}${fmt(Math.abs(ch.p),1)} %)`:''}`;
   return `<span class="${light?'':ch.d>=0?'pos':'neg'}" style="font-weight:650">${t}</span> <span class="${light?'':'note'}">${ch.partial?'depuis le '+new Date(ch.since).toLocaleDateString('fr-CH'):'sur '+lbl}</span>`; }
+function changeAll(cur){ const f=D.history.find(h=>h.net!=null); if(!f||f.date===today()) return `<span class="note">Pas encore d'historique</span>`;
+  const d=cur-f.net, p=f.net?d/Math.abs(f.net)*100:null;
+  return `<span style="font-weight:650">${d>=0?'▲ +':'▼ −'}${money(Math.abs(d))}${p!=null?` (${d>=0?'+':'−'}${fmt(Math.abs(p),1)} %)`:''}</span> <span>depuis le ${new Date(f.date).toLocaleDateString('fr-CH')}</span>`; }
 /* Synchronisation : quand la page est ouverte comme artefact Claude, les données sont gardées
    dans l'espace privé de votre compte (data/users/<id>/budget), donc identiques sur téléphone et ordinateur. */
 let cloudRef=null, cloudTimer=null, cloudBusy=false, cloudDirty=false;
@@ -687,7 +690,7 @@ function monthTotals(mk,opt={}){ // total d'un mois "YYYY-MM" par catégorie
   const by={}; const add=(c,v)=>{ c=c||'Autre'; if(opt.cat&&c!==opt.cat) return; by[c]=(by[c]||0)+v; };
   D.tx.forEach(t=>{ if(ym(t.date||'')===mk) add(t.category,+t.amount||0); });
   D.extra.forEach(t=>{ if(ym(t.date||'')===mk) add(t.category,+t.amount||0); });
-  if(!opt.variableOnly){ D.expenses.forEach(e=>add(e.category,e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)));
+  if(!opt.variableOnly){ D.expenses.forEach(e=>{ if(expActive(e,mk)) add(e.category,e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)); });
     const t=taxYear(+mk.slice(0,4)); if(t&&t.due) add('Impôts',(+t.due||0)/12); }
   return by; }
 function incMk(r){ return r.month||ym(r.date||''); }
@@ -697,6 +700,7 @@ function monthIncome(mk){ const items=[];
   return {items,total:items.reduce((a,x)=>a+x.v,0)}; }
 function monthOpts(){ const cm=ym(today()), out=[]; for(let i=1;i>=-12;i--){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
 function yieldOf(h){ const b=+h.balance||0, d=h.deposited==null?b:+h.deposited||0, g=b-d; return {dep:d,g,p:d>0?g/d*100:null}; }
+function expActive(e,mk){ return !(e.since&&ym(e.since)>mk)&&!(e.until&&ym(e.until)<mk); }
 const sumObj=o=>Object.values(o).reduce((a,b)=>a+b,0);
 function shiftMonth(mk,n){ const d=new Date(+mk.slice(0,4),+mk.slice(5,7)-1+n,1); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
 const monthName=(mk,long)=>new Date(+mk.slice(0,4),+mk.slice(5,7)-1,1).toLocaleDateString('fr-CH',long?{month:'long',year:'numeric'}:{month:'short'});
@@ -708,7 +712,7 @@ function calc(){
   const yr=new Date().getFullYear();
   const tax=taxYear(yr), taxDue=tax?+tax.due||0:0, taxPaid=tax?tax.payments.reduce((a,p)=>a+(+p.amount||0),0):0;
   const cm=today().slice(0,7), varAvg=[1,2,3].reduce((a,k)=>a+D.tx.filter(t=>ym(t.date||'')===shiftMonth(cm,-k)).reduce((x,t)=>x+(+t.amount||0),0),0)/3;
-  const monthlyExp=D.expenses.reduce((a,r)=>a+(r.freq==='annuel'?(+r.amount||0)/12:(+r.amount||0)),0)+taxDue/12+varAvg;
+  const monthlyExp=D.expenses.filter(r=>expActive(r,cm)).reduce((a,r)=>a+(r.freq==='annuel'?(+r.amount||0)/12:(+r.amount||0)),0)+taxDue/12+varAvg;
   const plansBy={}; D.plans.filter(p=>p.active!==false).forEach(p=>plansBy[p.kind]=(plansBy[p.kind]||0)+(+p.amount||0));
   const plansTotal=Object.values(plansBy).reduce((a,b)=>a+b,0);
   const extraYear=D.extra.filter(r=>(r.date||'').startsWith(String(yr))).reduce((a,r)=>a+(+r.amount||0),0);
@@ -718,7 +722,7 @@ function calc(){
   const p3=D.pillar3.reduce((a,r)=>a+(+r.balance||0),0);
   const p3ytd=D.pillar3.reduce((a,r)=>a+(+r.ytd||0),0);
   const cryVal=D.cryptos.reduce((a,r)=>a+((+r.qty||0)*(+r.price||0)||(+r.valueInit||0)),0);
-  const cryCost=D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
+  const cryCost=+D.cryDeposited>0?+D.cryDeposited:D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
   const other=0, debt=0; // biens et dettes retirés de l'app
   const gross=savings+etfVal+p3+cryVal+other;
   const net=gross-debt;
@@ -927,7 +931,8 @@ function homeMonth(m,c){
   wi.innerHTML=inc.items.length?inc.items.map((x,i)=>`<div class="prow"${x.i!=null?` data-itx="${x.i}" role="button"`:''}><div class="pn"><b>${esc(x.l)}</b><small>${x.rec?'revenu mensuel fixe':'reçu pour ce mois'}</small></div><div class="pv"><b>${money(x.v)}</b></div>${x.i!=null?'<span class="chev">›</span>':''}</div>`).join('')
     :'<p class="note" style="margin:0">Aucun revenu pour ce mois. Touche + → Revenu et choisis le mois concerné.</p>';
   const s1=section('Revenus du mois',wi,{right:'<button class="addfav" aria-label="Ajouter un revenu">+</button>'}); s1.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(s1);
-  const parts=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([l,v],i)=>({label:l,value:v,color:P[i%8]}));
+  let parts=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([l,v],i)=>({label:l,value:v,color:P[i%8]}));
+  if(parts.length>6){ const rest=parts.slice(6).reduce((a,x)=>a+x.value,0); parts=parts.slice(0,6).concat([{label:'Autres',value:rest,color:'#94a3b8'}]); }
   if(parts.length) m.appendChild(donutCard('Dépenses du mois',parts,money(exp),'dépensé'));
   else m.appendChild(section('Dépenses du mois','<p class="note" style="margin:0">Aucune dépense ce mois.</p>'));
   const wv=document.createElement('div');
@@ -945,11 +950,15 @@ function homeAlerts(m,c){
     b.innerHTML=`<span class="ai">${ico(a.ic,18)}</span><div><b>${a.t}</b><small>${a.s}</small></div>${a.btn?`<button class="btn small">${a.btn}</button>`:'<span class="chev">›</span>'}`;
     b.onclick=a.go; m.appendChild(b); });
 }
+const HOME_PER=[['all','Tout',36500,'depuis le début'],['2A','2 ans',730,'2 ans'],['6M','6 mois',182,'6 mois'],['1M','1 mois',30,'1 mois']];
+let homePer='all'; try{ homePer=localStorage.getItem(KEY+'.hper')||'all'; }catch(e){} if(!HOME_PER.some(x=>x[0]===homePer)) homePer='all';
 function viewHomeTotal(m,c){
-  // 1. Patrimoine net (tableau de bord)
-  m.insertAdjacentHTML('beforeend',`<div class="hero"><div class="hl">Patrimoine net</div><div class="hv">${money(c.net)}</div><div class="hs">${changeLine('net',c.net,true)}</div><div class="hspark"><canvas></canvas></div></div>`);
+  // 1. Patrimoine net (tableau de bord) avec choix de la période : Tout / 2 ans / 6 mois / 1 mois
+  const HP=HOME_PER.find(x=>x[0]===homePer);
+  m.insertAdjacentHTML('beforeend',`<div class="hero"><div class="hl">Patrimoine net</div><div class="hv">${money(c.net)}</div><div class="hs">${homePer==='all'?changeAll(c.net):changeLine('net',c.net,true,HP[2],HP[3])}</div><div class="hspark"><canvas></canvas></div><div class="seg light hper"></div></div>`);
   const hero=m.lastElementChild;
-  const pts=histWindow().filter(h=>h.net!=null);
+  const hs=hero.querySelector('.hper'); HOME_PER.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===homePer) b.className='on'; b.onclick=()=>{ homePer=k; try{localStorage.setItem(KEY+'.hper',k)}catch(e){} render(); }; hs.appendChild(b); });
+  const pts=(homePer==='all'?D.history:histWindow(HP[2])).filter(h=>h.net!=null);
   if(pts.length>1){ const cv=hero.querySelector('.hspark canvas'); setTimeout(()=>chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),datasets:[{data:pts.map(h=>h.net),borderColor:'#fff',backgroundColor:'#ffffff26',fill:true,tension:.35,pointRadius:0,borderWidth:2}]},
     options:{maintainAspectRatio:false,animation:{duration:500},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{display:false},y:{display:false}}}}),0); }
   else hero.querySelector('.hspark').remove();
@@ -980,7 +989,7 @@ function viewHomeTotal(m,c){
     const cm=ym(today()); [1,2,3].forEach(k=>D.tx.filter(t=>ym(t.date||'')===shiftMonth(cm,-k)).forEach(t=>add(t.category||'Autre',(+t.amount||0)/3)));
     add('Exceptionnel',c.extraYear/12);
     const EC=['#f43f5e','#06b6d4','#f59e0b','#8b5cf6','#3b82f6','#ec4899']; let parts=Object.entries(cat).sort((a,b)=>b[1]-a[1]).map(([l,v],i)=>({l,v,col:EC[i%6]}));
-    if(parts.length>6){ const rest=parts.slice(5).reduce((a,x)=>a+x.v,0); parts=parts.slice(0,5).concat([{l:'Autres',v:rest,col:'#94a3b8'}]); }
+    if(parts.length>6){ const rest=parts.slice(6).reduce((a,x)=>a+x.v,0); parts=parts.slice(0,6).concat([{l:'Autres',v:rest,col:'#94a3b8'}]); }
     if(c.plansTotal>0) parts.push({l:'Placements',v:c.plansTotal,col:css('--c2')});
     const spent=parts.reduce((a,x)=>a+x.v,0), free=c.income-spent;
     if(free>0) parts.push({l:'Reste libre',v:free,col:css('--border')});
@@ -1151,7 +1160,7 @@ function wEtf(m,c){
   const P=CAT_COLORS();
   m.insertAdjacentHTML('beforeend',sumCard('--c2','etf','ETF & actions',money(c.etfVal),`Investi ${money(c.etfCost)} · ${pill((c.etfVal/c.etfCost-1)*100)} <b class="${cls(c.etfVal-c.etfCost)}">${c.etfVal>=c.etfCost?'+':'−'}${money(Math.abs(c.etfVal-c.etfCost))}</b>${planLine('ETF')}`));
   m.appendChild(evoCard('etf',c.etfVal,'--c2'));
-  const items=D.etfs.map((r,i)=>({idx:i,own:+r.qty>0,name:r.name,sub:`${esc(r.qty)} parts · ${amt(r.price,2)} ${esc(r.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:toBase(r.qty*r.price,r.currency),perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+1)%8]})).filter(x=>x.own);
+  const items=D.etfs.map((r,i)=>({idx:i,own:+r.qty>0,name:r.name,sub:`${esc(r.qty)} parts · ${amt(r.price,2)} ${esc(r.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:toBase(r.qty*r.price,r.currency),perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+1)%8]})).filter(x=>x.own).sort((a,b)=>b.value-a.value);
   const efav=D.etfs.map((r,i)=>({idx:i,name:r.name,sub:esc([r.symbol,r.exchange].filter(Boolean).join(' · ')||'symbole à compléter'),price:+r.price,cur:r.currency,chg:r.chg})).filter((x,i)=>!(+D.etfs[i].qty>0));
   if(items.length>1) m.appendChild(donutCard('Répartition',items.map(x=>({label:x.name,value:x.value,color:x.color})),money(c.etfVal),'total'));
   const s=section('Mes positions',items.length?posList(items,'ETF'):'<p class="note" style="margin:0">Aucun ETF détenu pour l\'instant.</p>',{right:`<button class="link" onclick="goto('explore')">${ico('search',15)} Chercher un titre</button>`});
@@ -1170,7 +1179,7 @@ function wCrypto(m,c){
   m.insertAdjacentHTML('beforeend',sumCard('--c4','coin','Crypto',money(c.cryVal),`Investi ${money(c.cryCost)} · ${pill((c.cryVal/c.cryCost-1)*100)} · ${fmt(c.cryVal/c.gross*100,1)} % du patrimoine${planLine('Crypto')}`));
   m.appendChild(evoCard('crypto',c.cryVal,'--c4'));
   const own=r=>+r.qty>0||+r.valueInit>0;
-  const items=D.cryptos.map((r,i)=>!(+r.qty>0)&&+r.valueInit>0?({idx:i,name:r.name,sub:'quantité calculée au prochain chargement des cours',value:+r.valueInit,perf:null,color:P[(i+3)%8]}):({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>own(D.cryptos[x.idx]));
+  const items=D.cryptos.map((r,i)=>!(+r.qty>0)&&+r.valueInit>0?({idx:i,name:r.name,sub:'quantité calculée au prochain chargement des cours',value:+r.valueInit,perf:null,color:P[(i+3)%8]}):({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>own(D.cryptos[x.idx])).sort((a,b)=>b.value-a.value);
   const cfav=D.cryptos.map((r,i)=>({idx:i,q:+r.qty,name:r.name,sub:esc(((CRYPTO_LIST.find(x=>x[2]===r.cgId)||[])[1])||r.cgId||''),price:+r.price,cur:D.settings.currency,chg:r.chg})).filter(x=>!own(D.cryptos[x.idx]));
   if(items.filter(x=>x.value>0).length>1) m.appendChild(donutCard('Répartition',items.filter(x=>x.value>0).map(x=>({label:x.name,value:x.value,color:x.color})),money(c.cryVal),'total'));
   m.appendChild(section('Mes cryptos',items.length?posList(items,'Crypto'):'<p class="note" style="margin:0">Aucune crypto détenue pour l\'instant.</p>'));
@@ -1571,11 +1580,10 @@ const INC_CATS=['Salaire','13e salaire','Bonus','Loyer encaissé','Remboursement
 function incCatList(){ return [...new Set([...INC_CATS.filter(x=>x!=='Autre'),...D.income.map(r=>r.label),...(D.incomeTx||[]).map(r=>r.category)].filter(Boolean)),'Autre']; }
 function budgetChooser(){
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.remove('tall');
-  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2">
+  body.innerHTML=`<div class="shh"><h2>Ajouter</h2><button class="x" aria-label="Fermer">×</button></div><div class="choose2 three">
     <button data-t="Dépense" style="--tc:var(--c5)"><span class="ti">${ico('wallet',26)}</span><b>Dépense</b></button>
     <button data-t="Revenu" style="--tc:var(--c2)"><span class="ti">${ico('budget',26)}</span><b>Revenu</b></button>
-    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button>
-    <button data-t="Solde" style="--tc:var(--c1)"><span class="ti">${ico('piggy',26)}</span><b>Solde actuel</b></button></div>`;
+    <button data-t="Inv" style="--tc:var(--c3)"><span class="ti">${ico('etf',26)}</span><b>Investissement</b></button></div>`;
   body.querySelector('.x').onclick=closeSheet;
   body.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>b.dataset.t==='Inv'?investChooser():b.dataset.t==='Solde'?soldeSheet():budgetSheet(b.dataset.t));
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
@@ -1583,12 +1591,13 @@ function budgetChooser(){
 function soldeSheet(){
   if(!Array.isArray(D.trades)) D.trades=[];
   const accs=[...D.pillar3.map(r=>({k:'3e pilier',h:r,l:'3e pilier · '+r.provider})),...D.savings.map(r=>({k:'Épargne',h:r,l:'Épargne · '+r.name})),
-    ...D.etfs.map(r=>({k:'ETF',h:r,l:'ETF · '+r.name})),...D.cryptos.map(r=>({k:'Crypto',h:r,l:'Crypto · '+r.name}))];
+    ...D.etfs.map(r=>({k:'ETF',h:r,l:'ETF · '+r.name})),...(D.cryptos.length?[{k:'CryTot',h:D,l:'Crypto · tout (montant total investi)'}]:[]),...D.cryptos.map(r=>({k:'Crypto',h:r,l:'Crypto · '+r.name}))];
   if(!accs.length){ toast('Ajoute d\'abord un compte ou un placement (+ → Investissement)'); return; }
   const r2=x=>String(Math.round(x*100)/100);
   openSheet({title:'Solde actuel',type:'3e pilier',types:null,
     fields:(t,v)=>{ if(!v.acc) v.acc=accs[0].l; const a=accs.find(x=>x.l===v.acc)||accs[0], h=a.h;
       const acc={k:'acc',label:'Compte ou placement',type:'select',options:accs.map(x=>x.l),rebuildOnChange:true};
+      if(a.k==='CryTot'){ if(v._pa!==v.acc){ v.tot=+D.cryDeposited>0?r2(+D.cryDeposited):''; v._pa=v.acc; } return [acc,{k:'tot',label:'Montant total investi en crypto (tous tes achats)',type:'money',req:true}]; }
       if(a.k==='ETF'||a.k==='Crypto'){ const cur=a.k==='ETF'?h.currency||'CHF':D.settings.currency, q=+h.qty||0;
         if(v._pa!==v.acc){ v.qty=q?String(q):''; v.val=q&&+h.price?r2(q*h.price):''; v.inv=q&&+h.buyPrice?r2(q*h.buyPrice):''; v._pa=v.acc; }
         return [acc,{k:'qty',label:a.k==='ETF'?'Nombre de parts détenues':'Quantité détenue',type:'number',req:true},
@@ -1597,6 +1606,7 @@ function soldeSheet(){
       const y=yieldOf(h); if(v._pa!==v.acc){ v.bal=r2(+h.balance||0); v.dep=r2(y.dep); v._pa=v.acc; }
       return [acc,{k:'bal',label:'Solde actuel',type:'money',req:true},{k:'dep',label:'Montant versé au total (depuis le début)',type:'money',req:true,ph:'ex. tous tes versements cumulés'},{k:'date',label:'Date',type:'date',def:today()}]; },
     save:(t,v)=>{ const a=accs.find(x=>x.l===v.acc); if(!a) return false; const h=a.h;
+      if(a.k==='CryTot'){ D.cryDeposited=num(v.tot); save(); const c=calc(), g=c.cryVal-c.cryCost; return `Crypto : investi ${money(c.cryCost)} · rendement ${g>=0?'+':'−'}${money(Math.abs(g))}`; }
       if(a.k==='ETF'||a.k==='Crypto'){ const q=num(v.qty), val=num(v.val), inv=num(v.inv), cur=a.k==='ETF'?h.currency||'CHF':D.settings.currency;
         h.qty=q; if(q>0&&val>0){ h.price=val/q; h.updated=new Date().toLocaleDateString('fr-CH')+' (à la main)'; } if(q>0&&inv>0) h.buyPrice=inv/q;
         if(D.px) rebuildHistoryFromPrices(); save();
