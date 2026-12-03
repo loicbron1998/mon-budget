@@ -340,7 +340,14 @@ nav button.active svg{animation:pop .4s var(--ease)}
 .wbox h1{margin:0;font-size:30px;font-weight:800;letter-spacing:-.04em}.wbox>p{margin:0 0 10px;color:var(--muted)}
 .wbig{display:block;padding:15px;font-size:16px;border-radius:16px;text-align:center;cursor:pointer}
 .wbox .link{justify-content:center;margin-top:4px}
-.demob{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:16px;background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--text);font-size:13.5px}
+.stp{margin-bottom:6px}.stp h3 svg{vertical-align:-3px;color:var(--tc)}.stc{display:flex;flex-wrap:wrap;gap:6px}.stc button{border:0;border-radius:99px;padding:8px 12px;background:var(--chip);color:var(--text);font:inherit;font-size:13.5px;cursor:pointer}.stc button.on{background:var(--tc);color:#fff;font-weight:600}
+.stq{padding:10px 12px;font-size:15px}.strow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}.strow b{flex:1;min-width:120px;font-size:14px}.strow .prefin input{width:110px}.stn{flex:1 1 100%;order:3;padding:9px 12px;border-radius:12px;border:1.5px solid var(--border);background:var(--card);color:var(--text);font:inherit;font-size:15px}
+.alrt{display:flex;align-items:center;gap:12px;padding:12px 14px;margin-bottom:10px;border-radius:18px;background:color-mix(in srgb,var(--tc) 10%,var(--card));border:1.5px solid color-mix(in srgb,var(--tc) 28%,transparent);cursor:pointer}
+.alrt .ai{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;color:#fff;background:var(--tc)}.alrt>div{flex:1;min-width:0}.alrt b{display:block;font-size:14px;line-height:1.3}.alrt small{display:block;color:var(--muted);font-size:12px;line-height:1.3;margin-top:2px}.alrt .btn{flex:none;background:var(--tc)}
+.demob .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.demob span:nth-child(2){flex:1;line-height:1.35}
+body.isdemo header h1::after{content:'DÉMO';margin-left:8px;font-size:11px;font-weight:900;letter-spacing:.08em;color:#fff;background:var(--warn);padding:3px 7px;border-radius:8px;vertical-align:3px}
+body.isdemo .hero{position:relative}body.isdemo .hero::after{content:'EXEMPLE FICTIF';position:absolute;top:14px;right:14px;font-size:10.5px;font-weight:900;letter-spacing:.1em;color:#fff;background:#0004;padding:4px 8px;border-radius:8px}
+.demob{position:sticky;top:64px;z-index:4;border:1.5px solid color-mix(in srgb,var(--warn) 50%,transparent);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;margin-bottom:12px;border-radius:16px;background:color-mix(in srgb,var(--warn) 16%,var(--card));color:var(--text);font-size:13.5px}
 html,body{overscroll-behavior-y:contain}
 #ptr{position:fixed;top:calc(58px + env(safe-area-inset-top));left:50%;z-index:9;width:40px;height:40px;border-radius:50%;background:var(--card);color:var(--accent);display:grid;place-items:center;box-shadow:var(--shadow);opacity:0;transform:translate(-50%,0);transition:transform .35s var(--ease),opacity .25s;pointer-events:none}
 #ptr.ready{color:#fff;background:linear-gradient(135deg,var(--g1),var(--g2))}
@@ -420,10 +427,10 @@ html,body{overscroll-behavior-y:contain}
 <div id="welcome" class="hidden"><div class="wbox">
   <div class="wlogo"></div>
   <h1>Mon Budget</h1>
-  <p>Application de budget personnelle.<br>Aucune donnée n'est enregistrée sur cet appareil.</p>
+  <p>Ton budget et ton patrimoine, simplement.<br>Pour commencer, tu n'as encore rien saisi.</p>
   <button class="btn wbig" id="wStart">Commencer avec mes chiffres</button>
   <label class="btn ghost wbig">Importer une sauvegarde<input type="file" id="wImp" accept=".json" hidden></label>
-  <button class="link" id="wDemo">Voir une démo avec des chiffres fictifs</button>
+  <button class="link" id="wDemo">Voir une démo (exemple avec des chiffres inventés)</button>
   <p class="note">Tes chiffres restent uniquement sur ton appareil. Aucun identifiant bancaire.</p>
 </div></div>
 <div id="lock" class="hidden">
@@ -472,7 +479,6 @@ const ETF_LIST=[ // [nom, ISIN, symbole, bourse, devise]
   ['iShares S&P 500 Information Technology Sector UCITS ETF','IE00B3WJKG14','IUIT','LSE','USD'],
   ['ZKB Gold ETF (CHF)','CH0139101593','ZGLD','SIX','CHF']];
 const CRYPTO_IDS={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',solana:'solana',sol:'solana',chainlink:'chainlink',link:'chainlink',ondo:'ondo-finance',tao:'bittensor',bittensor:'bittensor',gram:'gram'};
-function NEW_CRYPTOS(){ return [['Solana','solana'],['Chainlink','chainlink'],['Ondo','ondo-finance'],['Bittensor (TAO)','bittensor'],['GRAM','gram']].map(([name,cgId])=>({name,cgId,qty:0,buyPrice:0,price:0,updated:''})); }
 const SAMPLE = {
   settings:{ currency:'CHF', cgKey:'', tdKey:'', eodKey:'', retEtf:6, retCrypto:8, retSavings:0.8, retP3:2.5, inflation:1, horizon:25, emergencyTarget:6, p3Cap:7258, theme:'auto', pwdHash:'', lockAfter:1 },
   income:[ {label:'Salaire net', amount:6800}, {label:'13e salaire (lissé)', amount:560} ],
@@ -495,8 +501,8 @@ const SAMPLE = {
     {name:'Solana', cgId:'solana', qty:0, buyPrice:0, price:165, chg:2.4, updated:''},
     {name:'Chainlink', cgId:'chainlink', qty:0, buyPrice:0, price:17.8, chg:-1.2, updated:''}
   ],
-  assets:[ {name:'Voiture', category:'Véhicule', value:14000}, {name:'Compte courant', category:'Liquidités', value:4200} ],
-  liabilities:[ {name:'Leasing voiture', value:6500} ],
+  assets:[],
+  liabilities:[],
   expenses:[
     {label:'Loyer', category:'Loyer', amount:1850, freq:'mensuel'},
     {label:'Assurance maladie', category:'Assurance maladie', amount:420, freq:'mensuel'},
@@ -533,13 +539,12 @@ function merge(base,d){
   // v1 → v2 : remplace les ETF d'exemple de la v1 par les tiens, ajoute le dépositaire
   if(Array.isArray(d.etfs) && d.etfs.map(e=>e.symbol).join()==='VWRL,CHSPI,CSPX') delete d.etfs;
   for(const k in d){ if(k==='settings') Object.assign(base.settings,d.settings); else base[k]=d[k]; }
-  base.etfs.forEach(e=>{ if(!e.holder||(['VUAA','CHIP'].includes(e.symbol)&&['Banque','Assurance'].includes(e.holder))) e.holder='App bancaire'; if(e.isin===undefined) e.isin=''; });
+  base.etfs.forEach(e=>{ if(!e.holder) e.holder='App bancaire'; if(e.isin===undefined) e.isin=''; });
   if(base.pillar3.map(r=>r.provider).join()==='Prestataire 3a (titres),Banque 3a (compte)') base.pillar3=structuredClone(SAMPLE.pillar3);
   base.pillar3.forEach(r=>{ if(r.type==='3a compte') r.type='3a banque'; if(r.type==='3a titres') r.type='3a banque (titres)'; });
   // v4 : les impôts ont leur propre rubrique
   if(!d.taxes){ base.expenses=base.expenses.filter(e=>!(e.label==='Impôts'&&+e.amount===9600&&e.freq==='annuel')); }
-  // v8 : cryptos de Loïc
-  if(!d._v8cry){ NEW_CRYPTOS().forEach(c=>{ if(!base.cryptos.some(x=>x.cgId===c.cgId)) base.cryptos.push(c); }); base._v8cry=true; }
+
   // v7 : les dépenses variables passent dans le journal
   if(!d.tx){ base.expenses=base.expenses.filter(e=>!((e.label==='Courses'&&+e.amount===650)||(e.label==='Loisirs & sorties'&&+e.amount===400))); base._needDemoTx=true; }
   if(!Array.isArray(base.trades)) base.trades=[];
@@ -701,16 +706,16 @@ function calc(){
   const p3ytd=D.pillar3.reduce((a,r)=>a+(+r.ytd||0),0);
   const cryVal=D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.price||0),0);
   const cryCost=D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
-  const other=D.assets.reduce((a,r)=>a+(+r.value||0),0);
-  const debt=D.liabilities.reduce((a,r)=>a+(+r.value||0),0);
+  const other=0, debt=0; // biens et dettes retirés de l'app
   const gross=savings+etfVal+p3+cryVal+other;
   const net=gross-debt;
-  const monthlySurplus=income-monthlyExp-extraYear/12;
+  const incYear=(D.incomeTx||[]).filter(r=>(r.date||'').startsWith(String(yr))).reduce((a,r)=>a+(+r.amount||0),0);
+  const monthlySurplus=income+incYear/12-monthlyExp-extraYear/12;
   const savingsRate=income?monthlySurplus/income*100:0;
   const annualExp=monthlyExp*12+extraYear;
   const fireNumber=annualExp*25;
   const invested=etfVal+p3+cryVal+savings;
-  return {varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
+  return {incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
     emergencyMonths:monthlyExp?savings/monthlyExp:0};
 }
 function taxYear(y){ return D.taxes.find(t=>+t.year===+y); }
@@ -833,8 +838,7 @@ const CLASSES=[
   {k:'savings',label:'Épargne',icon:'piggy',color:'--c1',val:c=>c.savings},
   {k:'etf',label:'ETF & actions',icon:'etf',color:'--c2',val:c=>c.etfVal,cost:c=>c.etfCost},
   {k:'p3',label:'3e pilier',icon:'shield',color:'--c3',val:c=>c.p3},
-  {k:'crypto',label:'Crypto',icon:'coin',color:'--c4',val:c=>c.cryVal,cost:c=>c.cryCost},
-  {k:'assets',label:'Biens & dettes',icon:'house',color:'--c6',val:c=>c.other-c.debt}
+  {k:'crypto',label:'Crypto',icon:'coin',color:'--c4',val:c=>c.cryVal,cost:c=>c.cryCost}
 ];
 function pill(v,suffix=' %'){ if(!isFinite(v)) return ''; return `<span class="pill ${v>=0?'up':'down'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v),1)}${suffix}</span>`; }
 function ring(value,max,color,center,label,sub){
@@ -878,7 +882,7 @@ function renderNav(){
     const act=k===current||(k==='wealth'&&current==='explore'); if(act) b.className='active';
     b.onclick=()=>goto(k); n.appendChild(b); }
 }
-function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span><b>Démo</b> · chiffres fictifs, rien n'est enregistré</span><button class="link" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
+function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='home'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>budgetChooser();
   const f2=$('#fab2'); const on2=false; f2.classList.toggle('hidden',!on2); f2.classList.toggle('solo',!on); f2.innerHTML=ico('etf',24);
@@ -893,6 +897,16 @@ function viewHome(m,c){
   if(pts.length>1){ const cv=hero.querySelector('.hspark canvas'); setTimeout(()=>chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),datasets:[{data:pts.map(h=>h.net),borderColor:'#fff',backgroundColor:'#ffffff26',fill:true,tension:.35,pointRadius:0,borderWidth:2}]},
     options:{maintainAspectRatio:false,animation:{duration:500},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{display:false},y:{display:false}}}}),0); }
   else hero.querySelector('.hspark').remove();
+  // Rappels : sauvegarde, 3a de l'année, impôts restants
+  const yr=new Date().getFullYear(), mo=new Date().getMonth(), alerts=[];
+  if(backupDue()) alerts.push({c:'--c1',ic:'wallet',t:'Pense à sauvegarder',s:D.lastBackup?'Dernière sauvegarde le '+new Date(D.lastBackup).toLocaleDateString('fr-CH'):'Tu n\'as encore jamais fait de sauvegarde',btn:'Sauvegarder',go:()=>exportBackup()});
+  const p3left=(+D.settings.p3Cap||0)-c.p3ytd;
+  if(D.pillar3.length&&mo>=10&&p3left>0) alerts.push({c:'--c3',ic:'shield',t:`Il te reste ${money(p3left)} à verser sur ton 3a`,s:'avant le 31 décembre '+yr+' pour profiter de la déduction fiscale',go:()=>goto('wealth','p3')});
+  const taxLeft=c.taxDue-c.taxPaid;
+  if(c.taxDue&&taxLeft>0) alerts.push({c:'--c5',ic:'budget',t:`Il te reste ${money(taxLeft)} d'impôts à payer`,s:'pour l\'année '+yr+' · déjà payé '+money(c.taxPaid)+' sur '+money(c.taxDue),go:()=>{ budgetSub='exp'; goto('budget'); setTimeout(()=>taxSheet(),50); }});
+  alerts.forEach(a=>{ const b=document.createElement('div'); b.className='alrt'; b.style.setProperty('--tc',`var(${a.c})`); b.setAttribute('role','button');
+    b.innerHTML=`<span class="ai">${ico(a.ic,18)}</span><div><b>${a.t}</b><small>${a.s}</small></div>${a.btn?`<button class="btn small">${a.btn}</button>`:'<span class="chev">›</span>'}`;
+    b.onclick=a.go; m.appendChild(b); });
   // 2. Tous les investissements sur une ligne
   const INV=CLASSES.filter(k=>k.k!=='assets').map(k=>({...k,v:Math.max(0,k.val(c)),col:css(k.color)}));
   const invTot=INV.reduce((a,x)=>a+x.v,0);
@@ -1437,7 +1451,7 @@ function closeSheet(){ $('#sheetWrap').classList.add('hidden'); $('#sheetWrap .s
 let sheetChart=null;
 $('#sheetWrap').addEventListener('click',e=>{ if(e.target.id==='sheetWrap') closeSheet(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeSheet(); });
-$('#main').addEventListener('click',e=>{ const tr=e.target.closest('[data-trade]'); if(tr){ tradeSheet(null,+tr.dataset.trade); return; } const cn=e.target.closest('[data-coin]'); if(cn){ coinSheet(+cn.dataset.coin); return; } const tx=e.target.closest('[data-tx]'); if(tx){ budgetSheet('Dépense',+tx.dataset.tx); return; } const fxe=e.target.closest('[data-fx]'); if(fxe){ fixedSheet(+fxe.dataset.fx); return; } const itx=e.target.closest('[data-itx]'); if(itx){ incomeTxSheet(+itx.dataset.itx); return; } const r=e.target.closest('[data-edit]'); if(!r) return; const [k,i]=r.dataset.edit.split(':'); if(k==='Revenu'){ incomeSheet(+i); return; } if((k==='ETF'||k==='Crypto')&&+(D[WLIST[k]][+i]||{}).qty>0){ posSheet(k,+i); return; } wealthSheet(k,+i); });
+$('#main').addEventListener('click',e=>{ const tr=e.target.closest('[data-trade]'); if(tr){ tradeSheet(null,+tr.dataset.trade); return; } const cn=e.target.closest('[data-coin]'); if(cn){ coinSheet(+cn.dataset.coin); return; } const tx=e.target.closest('[data-tx]'); if(tx){ budgetSheet('Dépense',+tx.dataset.tx); return; } const fxe=e.target.closest('[data-fx]'); if(fxe){ fixedSheet(+fxe.dataset.fx); return; } const itx=e.target.closest('[data-itx]'); if(itx){ incomeTxSheet(+itx.dataset.itx); return; } const r=e.target.closest('[data-edit]'); if(!r) return; const [k,i]=r.dataset.edit.split(':'); if(k==='Revenu'){ incomeSheet(+i); return; } if((k==='ETF'||k==='Crypto')&&+(D[WLIST[k]][+i]||{}).qty>0){ posSheet(k,+i); return; } if(k==='ETF'){ etfSheet(+i); return; } wealthSheet(k,+i); });
 function cats(){ return [...new Set([...D.expenses.map(e=>e.category),...D.extra.map(e=>e.category)].filter(Boolean))]; }
 function field(f,vals){
   const w=document.createElement('label'); w.className='ff';
@@ -1643,11 +1657,11 @@ function posSheet(kind,idx){
     ${plan?`<div class="kv"><span>Versement mensuel</span><b>${money(plan.amount)}</b></div>`:''}
     ${r.since?`<div class="kv"><span>Détenu depuis</span><b>${new Date(r.since).toLocaleDateString('fr-CH',{month:'long',year:'numeric'})}</b></div>`:''}
     <button class="btn" id="psTr" style="width:100%;margin-top:14px">+ Nouvelle transaction</button>
-    <div style="display:flex;gap:8px;margin-top:8px"><button class="more" id="psEd" style="flex:1;margin:0">Modifier</button>${isC?'<button class="more" id="psInfo" style="flex:1;margin:0">C\'est quoi ?</button>':''}</div>`;
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="more" id="psEd" style="flex:1;margin:0">Modifier</button>${isC?'<button class="more" id="psInfo" style="flex:1;margin:0">C\'est quoi ?</button>':'<button class="more" id="psPx" style="flex:1;margin:0">Mettre à jour le cours</button>'}</div>`;
   body.querySelector('.x').onclick=closeSheet;
   $('#psTr').onclick=()=>{ closeSheet(); tradeSheet(kind,null,r.name); };
   $('#psEd').onclick=()=>{ closeSheet(); wealthSheet(kind,idx); };
-  if(isC) $('#psInfo').onclick=()=>coinSheet(idx);
+  if(isC) $('#psInfo').onclick=()=>coinSheet(idx); else $('#psPx').onclick=()=>priceSheet(r);
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
   const per=$('#psPer');
   const draw=async()=>{
@@ -1752,6 +1766,82 @@ function coinSheet(idx){
         ...(j.genesis_date?[['Lancement',new Date(j.genesis_date).getFullYear()]]:[])];
       $('#cnMkt').innerHTML='<h3 class="sub">Chiffres clés</h3>'+rows.map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('');
     }catch(e){ if($('#cnDesc')&&!COIN_FR[id]) $('#cnDesc').innerHTML='<p class="note">Description indisponible pour le moment ('+esc(e.message)+').</p>'; } })();
+}
+/* --- Fiche d'un ETF ou d'une action suivie --- */
+const ETF_IDX=[
+  [/s&p\s?500.*(information technology|tech)/i,"Il suit les grandes entreprises technologiques américaines de l'indice S&P 500 (Apple, Microsoft, Nvidia…). Plus concentré, donc plus volatil qu'un ETF S&P 500 complet."],
+  [/s&p\s?500/i,"Il suit l'indice S&P 500 : les 500 plus grandes entreprises cotées aux États-Unis (Apple, Microsoft, Nvidia, Amazon…). C'est l'un des placements les plus répandus pour investir à long terme dans l'économie américaine."],
+  [/semicond/i,"Il suit les entreprises de semi-conducteurs (puces électroniques) : Nvidia, TSMC, ASML, Broadcom… Un secteur porteur mais très cyclique, donc plus volatil qu'un ETF large."],
+  [/msci world/i,"Il suit l'indice MSCI World : environ 1 400 grandes entreprises de 23 pays développés (États-Unis ≈ 70 %, Europe, Japon…). Un bon placement de base, très diversifié."],
+  [/all[- ]world|acwi/i,"Il suit presque toute la bourse mondiale : environ 4 000 entreprises de pays développés et émergents. C'est l'ETF le plus diversifié possible avec une seule ligne."],
+  [/nasdaq/i,"Il suit le Nasdaq 100 : les 100 plus grandes entreprises non financières du Nasdaq américain, très orientées technologie (Apple, Microsoft, Nvidia, Amazon…)."],
+  [/\bem\b|emerging|émergent/i,"Il suit les marchés émergents : Chine, Inde, Taïwan, Brésil… Un potentiel de croissance plus élevé, avec plus de risques et de variations."],
+  [/\bspi\b/i,"Il suit le SPI, l'indice de presque toutes les entreprises cotées à la bourse suisse (Nestlé, Novartis, Roche, UBS…). Il est en francs suisses, donc sans risque de change."],
+  [/\bsmi\b/i,"Il suit le SMI : les 20 plus grandes entreprises suisses (Nestlé, Novartis, Roche…). En francs suisses, sans risque de change."],
+  [/gold|\bor\b/i,"Il suit le prix de l'or, adossé à de l'or physique stocké en coffre. L'or sert souvent de valeur refuge, mais ne verse ni intérêts ni dividendes."]];
+function etfDesc(r){
+  const n=String(r.name||''); const isEtf=/etf|ucits|fund|fonds|trust/i.test(n)||ETF_LIST.some(x=>x[2]===r.symbol);
+  const idx=ETF_IDX.find(([re])=>re.test(n)); const out=[];
+  if(idx) out.push(idx[1]); else out.push(isEtf?"C'est un ETF : un panier d'actions qui suit un indice, acheté en une seule fois comme une action.":"C'est une action : une part d'une entreprise cotée en bourse. Sa valeur dépend des résultats et des perspectives de cette entreprise.");
+  if(/\bacc\b|\(acc\)|1c\b|capitalis/i.test(n)) out.push("Version « Acc » (capitalisante) : les dividendes sont réinvestis automatiquement, tu ne les touches pas.");
+  else if(/\bdist\b|\(dist\)|distrib/i.test(n)) out.push("Version « Dist » (distribuante) : les dividendes te sont versés régulièrement.");
+  if(/ucits/i.test(n)) out.push("« UCITS » : fonds européen régulé, accessible depuis la Suisse.");
+  const prov=(n.match(/^(Vanguard|iShares|Amundi|Xtrackers|VanEck|SPDR|Invesco|UBS|ZKB|Lyxor|WisdomTree)/i)||[])[1]; if(prov) out.push('Émetteur : '+prov+'.');
+  return out;
+}
+function priceSheet(r){
+  const cur=r.currency||'CHF';
+  openSheet({title:'Cours de '+r.name,type:'ETF',types:null,
+    fields:()=>[{k:'price',label:'Cours du jour (regarde dans ton app bancaire)',type:'money',unit:cur,req:true,def:+r.price>0?String(Math.round(+r.price*100)/100):''},{k:'date',label:'Date',type:'date',def:today()}],
+    save:(t,v)=>{ const pv=+r.price||0, nv=num(v.price); if(!(nv>0)){ toast('Indique le cours'); return false; }
+      r.price=nv; r.chg=pv>0?Math.round((nv/pv-1)*1000)/10:null; r.updated=new Date(v.date||today()).toLocaleDateString('fr-CH')+' (à la main)';
+      D.px=D.px||{}; const k='ETF:'+r.name; if(!D.px[k]) D.px[k]={cur,p:{}}; D.px[k].p[v.date||today()]=nv;
+      save(); return 'Cours mis à jour : '+amt(nv,2)+' '+cur; }});
+}
+function etfSheet(idx){
+  const r=D.etfs[idx]; if(!r) return; const cur=r.currency||'CHF';
+  const fp=v=>amt(v,v<1?4:2)+' '+esc(cur); const pers=POS_PER.ETF; if(!pers.some(p=>p[0]===posPer)) posPer='365';
+  const sym=[r.symbol,r.exchange].filter(Boolean).join(' · ');
+  const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
+  body.innerHTML=`<div class="shh"><h2>${esc(r.name)} <small class="note" style="font-weight:600">${esc(sym)}</small></h2><span class="shbtns"><button class="favst on" id="efStar" aria-label="Favori" title="Ne plus suivre">★</button><button class="x" aria-label="Fermer">×</button></span></div>
+    <div class="cnh"><div class="cnp" id="efPrice">${+r.price?fp(+r.price):'–'}</div><div id="efChg">${r.chg!=null?pill(r.chg)+' <span class="note">jour</span>':''}</div></div>
+    <div class="seg" id="efPer"></div>
+    <div class="chart" style="height:220px;margin-top:6px"><canvas id="efCv"></canvas><p class="note" id="efMsg" style="position:absolute;inset:0;display:grid;place-items:center;margin:0;text-align:center;padding:0 12px">Chargement du cours…</p></div>
+    <div id="efStats"></div>
+    <h3 class="sub">C'est quoi ?</h3><div class="cndesc">${etfDesc(r).map(t=>`<p>${esc(t)}</p>`).join('')}</div>
+    <h3 class="sub">Fiche</h3>
+    ${[['Symbole',r.symbol],['Bourse',r.exchange],['Devise',cur],['ISIN',r.isin]].filter(x=>x[1]).map(([a,b])=>`<div class="kv"><span>${a}</span><b>${esc(b)}</b></div>`).join('')}
+    <button class="btn" id="efBuy" style="width:100%;margin-top:14px">J'en ai acheté</button>
+ <button class="more" id="efPx" style="margin-top:8px">Mettre à jour le cours</button>
+    <button class="link" id="efEdit" style="width:100%;justify-content:center;margin-top:10px">Modifier le symbole ou la bourse</button>
+    <p class="note" style="margin-top:10px">Pas un conseil d'investissement.</p>`;
+  body.querySelector('.x').onclick=closeSheet;
+  $('#efStar').onclick=e=>{ const bt=e.currentTarget; const i=D.etfs.indexOf(r);
+    if(i>=0){ D.etfs.splice(i,1); bt.classList.remove('on'); bt.textContent='☆'; bt.title='Suivre'; toast(r.name+' n\'est plus suivi'); }
+    else { D.etfs.push(r); bt.classList.add('on'); bt.textContent='★'; bt.title='Ne plus suivre'; toast(r.name+' suivi ★'); }
+    save(); render(); };
+  $('#efBuy').onclick=()=>{ closeSheet(); if(D.etfs.indexOf(r)<0) D.etfs.push(r); tradeSheet('ETF',null,r.name); };
+  $('#efPx').onclick=()=>priceSheet(r);
+  $('#efEdit').onclick=()=>{ const i=D.etfs.indexOf(r); closeSheet(); if(i>=0) wealthSheet('ETF',i,{fav:true}); };
+  $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+  const per=$('#efPer');
+  const drawChart=async()=>{
+    per.innerHTML=''; pers.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===posPer) b.className='on'; b.onclick=()=>{ posPer=k; try{localStorage.setItem(KEY+'.posPer',k)}catch(e){} drawChart(); }; per.appendChild(b); });
+    const msg=$('#efMsg'); if(!msg) return; msg.style.display='grid'; msg.textContent='Chargement du cours…';
+    let pts=[]; try{ const s0=await posSeries('ETF',r,+posPer); if(!s0.approx) pts=s0.pts; }catch(e){}
+    if(!$('#efCv')) return;
+    if(pts.length<2){ msg.textContent=!r.symbol?'Ajoute le symbole et la bourse (« Modifier » plus bas) pour voir la courbe.':!(D.settings.tdKey||D.settings.eodKey)?'Ajoute une clé Twelve Data dans Réglages pour voir la courbe.':'Courbe indisponible pour ce titre avec ta clé actuelle.'; $('#efStats').innerHTML=''; return; }
+    msg.style.display='none';
+    const first=pts[0][1], last=pts[pts.length-1][1], hi=Math.max(...pts.map(p=>p[1])), lo=Math.min(...pts.map(p=>p[1])), ch=(last/first-1)*100;
+    if(!(+r.price)) $('#efPrice').innerHTML=fp(last);
+    const col=ch>=0?css('--c2'):css('--c5'); const fmtD=+posPer<=91?{day:'numeric',month:'short'}:{month:'short',year:'2-digit'};
+    if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+    const cv=$('#efCv'); const g=cv.getContext('2d').createLinearGradient(0,0,0,220); g.addColorStop(0,col+'40'); g.addColorStop(1,col+'00');
+    sheetChart=new Chart(cv,{type:'line',data:{labels:pts.map(p=>new Date(p[0]).toLocaleDateString('fr-CH',fmtD)),datasets:[{data:pts.map(p=>p[1]),borderColor:col,backgroundColor:g,fill:true,tension:.25,pointRadius:0,borderWidth:2.2}]},
+      options:{maintainAspectRatio:false,animation:{duration:350},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+fp(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:5,maxRotation:0,color:css('--muted')}},y:{ticks:{maxTicksLimit:5,color:css('--muted'),callback:v=>fmt(v,v<100?1:0)},grid:{color:css('--border')}}}}});
+    $('#efStats').innerHTML=`<div class="kv"><span>Évolution sur ${esc((pers.find(x=>x[0]===posPer)||[])[1])}</span><b>${pill(ch)}</b></div><div class="kv"><span>Plus haut · plus bas</span><b>${fp(hi)} · ${fp(lo)}</b></div>`;
+  };
+  drawChart();
 }
 /* --- Statistiques en fenêtre --- */
 let stKind='Total', stSel=[], stMode='chf', stView='line';
@@ -1991,7 +2081,6 @@ function kpis(c){
     {id:'spend',val:a12?(lmT>=a12?'+':'')+P((lmT/a12-1)*100):'–',ok:a12?lmT<=a12*1.05:null,label:'Dépenses du mois passé',hint:'vs moyenne 12 mois',
       info:'Tes dépenses du mois dernier comparées à ta moyenne des 12 derniers mois complets.',lines:[[monthName(lm,true),money(lmT)],['Moyenne 12 mois',money(a12)]],chart:'spend'},
     {id:'house',val:P(housing/(c.income||1)*100),ok:housing/c.income<=.33,label:'Part du logement',hint:'repère ≤ 33 %',info:'Loyer et charges du logement par rapport à tes revenus.',lines:[['Logement / mois',money(housing)],['Revenus / mois',money(c.income)]]},
-    {id:'debt',val:P(c.debt/(c.gross||1)*100),ok:c.debt/c.gross<.3,label:'Endettement',hint:'dettes ÷ patrimoine',info:'Tes dettes par rapport à tout ce que tu possèdes.',lines:[['Dettes',money(c.debt)],['Patrimoine brut',money(c.gross)]]},
     {id:'risk',val:P(mv/(c.gross||1)*100),ok:null,label:'Actifs risqués',hint:'ETF + crypto',info:'Part de ton patrimoine placée en bourse et en crypto, qui peut beaucoup varier.',lines:[['ETF + crypto',money(mv)],['Patrimoine brut',money(c.gross)]]},
     {id:'cry',val:P(c.cryVal/(c.gross||1)*100),ok:c.cryVal/c.gross<=.1,label:'Part crypto',hint:'repère ≤ 10 %',info:'Part de ton patrimoine en cryptomonnaies.',lines:[['Crypto',money(c.cryVal)],['Patrimoine brut',money(c.gross)]]},
     {id:'tax',val:c.taxDue?P(c.taxPaid/c.taxDue*100):'–',ok:c.taxDue?c.taxPaid>=c.taxDue*(new Date().getMonth()+1)/12-1:null,label:'Impôts payés',hint:'année '+new Date().getFullYear(),info:'Ce que tu as déjà payé sur tes impôts de l\'année.',lines:[['Dû',money(c.taxDue)],['Payé',money(c.taxPaid)],['Reste',money(c.taxDue-c.taxPaid)]]},
@@ -2020,7 +2109,7 @@ function kpiSheet(id){
 }
 
 /* --- Patrimoine --- */
-const WTYPES=[['ETF','etf','--c2'],['Crypto','coin','--c4'],['3e pilier','shield','--c3'],['Épargne','piggy','--c1'],['Bien','house','--c6'],['Dette','house','--c5']];
+const WTYPES=[['ETF','etf','--c2'],['Crypto','coin','--c4'],['3e pilier','shield','--c3'],['Épargne','piggy','--c1']];
 const WLIST={ETF:'etfs',Crypto:'cryptos','3e pilier':'pillar3','Épargne':'savings','Bien':'assets','Dette':'liabilities'};
 const WNAME={ETF:'name',Crypto:'name','3e pilier':'provider','Épargne':'name','Bien':'name','Dette':'name'};
 function wealthSheet(kind,idx,opt={}){
@@ -2031,7 +2120,7 @@ function wealthSheet(kind,idx,opt={}){
     fields:(t,v)=>{
       if(editing&&!v._loaded){ const r=D[WLIST[t]][idx]; Object.assign(v,r); v._loaded=true; if(favMode){ if(!(+v.qty>0)) v.qty=''; if(!(+v.buyPrice>0)) v.buyPrice=''; } const pl=D.plans.find(p=>p.kind===t&&p.ref===r[WNAME[t]]); if(pl) v.monthly=pl.amount; }
       return ({
-      'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'Tape un nom ou un symbole (ex. S&P 500, VUAA)',req:true,suggest:suggestEtf},{k:'qty',label:'Nombre de parts',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
+      'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'Tape un nom ou un symbole (ex. S&P 500, CSPX)',req:true,suggest:suggestEtf},{k:'qty',label:'Nombre de parts',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
       'Crypto':[{k:'name',label:'Nom',ph:'Tape un nom (ex. Sol, Bitcoin)',req:true,suggest:suggestCrypto,hint:v=>v.cgId?'Reliée au cours CoinGecko : '+v.cgId:''},{k:'qty',label:'Quantité',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'buyPrice',label:'Prix d\'achat moyen',type:'money',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',opt:true,ph:'automatique avec la clé API'},monthly],
       '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},monthly],
       'Épargne':[{k:'name',label:'Nom du compte',ph:'Compte épargne…',req:true},{k:'bank',label:'Banque',opt:true},{k:'balance',label:'Solde',type:'money',req:true},{k:'rate',label:'Taux d\'intérêt (%)',type:'number',opt:true},monthly],
@@ -2125,7 +2214,7 @@ function viewProjection(m,c){
   head.innerHTML=`<div class="hl">Dans combien de temps ?</div>`;
   const hz=document.createElement('div'); hz.className='seg light';
   opts.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if((k==='ret'&&(horizon==='ret'||horizon===0))||k===horizon)b.className='on';
-    b.onclick=()=>{ if(k==='ret'&&!s.birthYear){ openSheet({title:'Ton année de naissance',fields:()=>[{k:'by',label:'Année',type:'number',req:true,ph:'ex. 1998'}],save:(t,v)=>{ s.birthYear=num(v.by); horizon='ret'; try{localStorage.setItem(KEY+'.hz','0')}catch(e){} save(); return 'Retraite à 65 ans : '+(num(v.by)+65); }}); return; }
+    b.onclick=()=>{ if(k==='ret'&&!s.birthYear){ openSheet({title:'Ton année de naissance',fields:()=>[{k:'by',label:'Année',type:'number',req:true,ph:'ex. 1990'}],save:(t,v)=>{ s.birthYear=num(v.by); horizon='ret'; try{localStorage.setItem(KEY+'.hz','0')}catch(e){} save(); return 'Retraite à 65 ans : '+(num(v.by)+65); }}); return; }
       horizon=k; try{localStorage.setItem(KEY+'.hz',k==='ret'?'0':String(k))}catch(e){} render(); };
     hz.appendChild(b); });
   head.appendChild(hz);
@@ -2169,7 +2258,13 @@ const API_KEYS=[
    test:async k=>{ const r=await fetch('https://api.coingecko.com/api/v3/ping?x_cg_demo_api_key='+encodeURIComponent(k)); if(!r.ok) throw httpMsg(r.status,'CoinGecko'); return 'Clé valide, les cours des cryptos arrivent.'; }},
   {k:'eodKey',name:'EODHD',role:'Cours des ETF et actions (SIX, Londres…)',color:'--c2',icon:'etf',ph:'ex. 6571a2b3c4d5e6.12345678',url:'https://eodhd.com/register',
    how:'Gratuit : 20 appels par jour. Inscris-toi, la clé se trouve dans ton tableau de bord (« API token »).',
-   test:async k=>{ const r=await fetch('https://eodhd.com/api/user?fmt=json&api_token='+encodeURIComponent(k)); if(!r.ok) throw httpMsg(r.status,'EODHD'); const j=await r.json(); return 'Clé valide'+(j.dailyRateLimit?` · ${j.apiRequests||0} / ${j.dailyRateLimit} appels utilisés aujourd'hui`:'')+'.'; }},
+   test:async k=>{ const t=encodeURIComponent(k); let r;
+     try{ r=await fetch('https://eodhd.com/api/user?fmt=json&api_token='+t); if(r.ok){ const j=await r.json(); return 'Clé valide'+(j.dailyRateLimit?` · ${j.apiRequests||0} / ${j.dailyRateLimit} appels utilisés aujourd'hui`:'')+'.'; } }catch(e){ r=null; }
+     // 2e essai : un vrai cours de fin de journée (inclus dans l'offre gratuite)
+     const from=new Date(Date.now()-10*864e5).toISOString().slice(0,10); let r2;
+     try{ r2=await fetch(`https://eodhd.com/api/eod/AAPL.US?fmt=json&from=${from}&api_token=${t}`); }catch(e){ throw r?httpMsg(r.status,'EODHD'):'EODHD ne répond pas depuis cette page (connexion ou accès bloqué par le navigateur). Réessaie depuis l\'app installée (GitHub Pages).'; }
+     if(r2.ok){ const j=await r2.json().catch(()=>null); if(Array.isArray(j)&&j.length) return 'Clé valide, les cours des ETF arrivent.'; }
+     throw httpMsg(r2.status,'EODHD')+(r2.status===402?' (limite du jour atteinte ou offre insuffisante)':''); }},
   {k:'tdKey',name:'Twelve Data',role:'Recherche d\'ETF et d\'actions, cours de secours',color:'--c1',icon:'search',ph:'ex. 1a2b3c4d5e6f7a8b9c0d…',url:'https://twelvedata.com/register',
    how:'Gratuit : 800 appels par jour. Inscris-toi, la clé se trouve dans « API Keys ».',
    test:async k=>{ const r=await fetch('https://api.twelvedata.com/api_usage?apikey='+encodeURIComponent(k)); const j=await r.json().catch(()=>({})); if(!r.ok||j.status==='error') throw httpMsg(j.code||r.status,'Twelve Data'); return 'Clé valide'+(j.plan_limit?` · ${j.current_usage||0} / ${j.plan_limit} appels utilisés`:'')+'.'; }}
@@ -2221,7 +2316,7 @@ function viewSettings(m){
   prow('Devise','Pour tous les montants de l\'app',cs);
   prow('Plafond 3a','Versement maximal par an',nin('p3Cap',esc(s.currency)));
   prow('Réserve de sécurité','Objectif en mois de dépenses',nin('emergencyTarget','mois'));
-  prow('Année de naissance','Pour calculer ta retraite',nin('birthYear','','1998'));
+  prow('Année de naissance','Pour calculer ta retraite',nin('birthYear','','1990'));
   m.appendChild(section(ico('gear',18)+' Préférences',pf));
   const lr=D.lastRefresh; const st=document.createElement('div');
   st.innerHTML=(lr?`<div class="prefrow"><div><b>Dernière mise à jour</b><small>${esc(lr.at)} · ${lr.ok} cours reçus</small></div><span class="akb ${lr.err.length?'err':'ok'}">${lr.err.length?'À vérifier':'OK'}</span></div>${lr.err.length?'<ul class="errl">'+lr.err.map(x=>`<li>⚠ ${esc(x)}</li>`).join('')+'</ul>':''}`:'<p class="note" style="margin:0">Pas encore de mise à jour des cours.</p>')
@@ -2238,13 +2333,10 @@ function viewSettings(m){
   $('#rmPwd').onclick=()=>{s.pwdHash='';save();toast('Mot de passe supprimé');render();};
 
   const io=document.createElement('div'); io.className='row';
-  io.innerHTML=`<button class="btn ghost small" id="exp">Exporter (JSON)</button><label class="btn ghost small">Importer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small dang" id="reset">Tout effacer sur cet appareil</button>`;
-  m.appendChild(card(ico('wallet',18)+' Données',io,'<p class="note">Ouverte depuis claude.ai, cette app garde vos données dans votre espace privé (mêmes données sur téléphone et ordinateur). Les clés API et le mot de passe restent sur chaque appareil. Exportez de temps en temps une sauvegarde.</p>'));
-  $('#exp').onclick=async()=>{ const json=JSON.stringify(cloudCopy(),null,2), name='mon-budget-'+new Date().toISOString().slice(0,10)+'.json';
-    const dl=window.claude&&typeof window.claude.use==='function'?await claude.use('downloads'):null;
-    if(dl){ try{ await dl.save({filename:name,data:json}); toast('Sauvegarde exportée'); }catch(e){ toast('Export annulé'); } return; }
-    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name; a.click(); };
-  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); Object.assign(D.settings,keep); save(); render(); toast('Données importées'); }catch(err){ toast('Fichier invalide'); } }); };
+  io.innerHTML=`<button class="btn small" id="exp">Sauvegarder</button><label class="btn ghost small">Restaurer<input type="file" id="imp" accept=".json" hidden></label><button class="btn ghost small" id="pxHist">Récupérer les cours passés</button><button class="btn ghost small" id="clrHist">Effacer les exemples (historique et journal)</button><button class="btn ghost small dang" id="reset">Tout effacer sur cet appareil</button>`;
+  m.appendChild(card(ico('wallet',18)+' Données',io,`<p class="note">${cloudRef?'Dans l\'aperçu Claude, tes données sont aussi gardées dans ton espace privé Claude.':'Tes données restent uniquement dans ce navigateur, sur cet appareil. Si tu vides le navigateur ou changes de téléphone, elles disparaissent.'} Les clés API et le mot de passe ne sont jamais dans la sauvegarde.</p><p class="note"><b>Sauvegarder</b> télécharge un fichier avec tous tes chiffres. <b>Restaurer</b> le recharge (par ex. sur un nouveau téléphone). Dernière sauvegarde : <b>${D.lastBackup?new Date(D.lastBackup).toLocaleDateString('fr-CH'):'jamais'}</b>.</p>`));
+  $('#exp').onclick=()=>exportBackup();
+  $('#imp').onchange=e=>{ const f=e.target.files[0]; if(!f)return; f.text().then(t=>{ try{ const keep={cgKey:s.cgKey,tdKey:s.tdKey,eodKey:s.eodKey,pwdHash:s.pwdHash}; D=merge(structuredClone(SAMPLE),JSON.parse(t)); D.isDemo=false; Object.assign(D.settings,keep); save(); render(); toast('Sauvegarde restaurée ✓'); }catch(err){ toast('Fichier invalide'); } }); };
   $('#pxHist').onclick=async()=>{ toast('Récupération des cours passés…'); await fetchPriceHistory(false); save(); render(); };
   $('#clrHist').onclick=()=>{ D.history=D.history.filter(h=>!h.demo); D.tx=D.tx.filter(t=>!t.demo); D.demoHistory=true; save(); render(); toast('Exemples effacés'); };
   $('#reset').onclick=e=>{ const b=e.currentTarget; if(!b._armed){ b._armed=true; b.textContent='Touche encore pour tout effacer'; setTimeout(()=>{ b._armed=false; b.textContent='Tout effacer sur cet appareil'; },4000); return; }
@@ -2327,7 +2419,11 @@ async function refreshPrices(opt={}){
 /* EODHD : symbole + code bourse (SIX = SW, Londres = LSE, Xetra = XETRA…) */
 const EOD_EX={SIX:'SW',SWX:'SW',SW:'SW',LSE:'LSE',LON:'LSE',XETRA:'XETRA',XETR:'XETRA',EURONEXT:'PA',PAR:'PA',AMS:'AS',MIL:'MI',NYSE:'US',NASDAQ:'US',US:'US'};
 function eodSym(e){ const x=String(e.exchange||'').toUpperCase().trim(); return e.symbol+'.'+(EOD_EX[x]||x||'US'); }
-async function eodPrice(e){ const r=await fetch(`https://eodhd.com/api/real-time/${encodeURIComponent(eodSym(e))}?fmt=json&api_token=${encodeURIComponent(D.settings.eodKey)}`); if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); const v=parseFloat(j.close); if(!(v>0)) throw new Error('introuvable'); const cp=parseFloat(j.change_p); e.chg=isFinite(cp)?Math.round(cp*10)/10:null; return v; }
+async function eodPrice(e){ let r=await fetch(`https://eodhd.com/api/real-time/${encodeURIComponent(eodSym(e))}?fmt=json&api_token=${encodeURIComponent(D.settings.eodKey)}`);
+  if(!r.ok){ // repli : dernier cours de clôture
+    const from=new Date(Date.now()-10*864e5).toISOString().slice(0,10); const r2=await fetch(`https://eodhd.com/api/eod/${encodeURIComponent(eodSym(e))}?fmt=json&from=${from}&api_token=${encodeURIComponent(D.settings.eodKey)}`);
+    if(!r2.ok) throw new Error(httpMsg(r2.status,'EODHD')); const a=await r2.json(); const l=Array.isArray(a)&&a[a.length-1]; if(!l) throw new Error('introuvable'); const pv=a.length>1?+a[a.length-2].close:null; e.chg=pv?Math.round((l.close/pv-1)*1000)/10:null; return +(l.adjusted_close??l.close); }
+  const j=await r.json(); const v=parseFloat(j.close); if(!(v>0)) throw new Error('introuvable'); const cp=parseFloat(j.change_p); e.chg=isFinite(cp)?Math.round(cp*10)/10:null; return v; }
 async function eodHistory(e){ const from=new Date(Date.now()-1826*864e5).toISOString().slice(0,10);
   const r=await fetch(`https://eodhd.com/api/eod/${encodeURIComponent(eodSym(e))}?fmt=json&period=d&from=${from}&api_token=${encodeURIComponent(D.settings.eodKey)}`); if(!r.ok) throw new Error('HTTP '+r.status);
   const j=await r.json(); if(!Array.isArray(j)||!j.length) throw new Error('introuvable'); const m={}; j.forEach(x=>{ m[x.date]=+(x.adjusted_close??x.close); }); return m; }
@@ -2403,9 +2499,45 @@ $('#lockNow').onclick=lock; $('#refreshBtn').innerHTML=ico('refresh'); $('#ptr')
 $('#refreshBtn').onclick=refreshPrices;
 
 /* ============ Accueil d'un nouvel appareil : aucune donnée affichée ============ */
+async function exportBackup(){ if(D.isDemo){ toast('Rien à sauvegarder en mode démo'); return; }
+  const json=JSON.stringify(cloudCopy(),null,2), name='mon-budget-'+today()+'.json';
+  const mark=()=>{ D.lastBackup=today(); save(); render(); toast('Sauvegarde téléchargée ✓ Garde ce fichier en lieu sûr'); };
+  const dl=window.claude&&typeof window.claude.use==='function'?await claude.use('downloads'):null;
+  if(dl){ try{ await dl.save({filename:name,data:json}); mark(); }catch(e){ toast('Sauvegarde annulée'); } return; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([json],{type:'application/json'})); a.download=name; document.body.appendChild(a); a.click(); a.remove(); mark(); }
+function backupDue(){ if(D.isDemo) return false; const has=D.etfs.length+D.cryptos.length+D.savings.length+D.pillar3.length+D.income.length+D.tx.length; if(!has) return false;
+  return !D.lastBackup||(Date.now()-new Date(D.lastBackup).getTime())>30*864e5; }
+/* Premier lancement : choisir ses placements (aucune donnée personnelle dans le code) */
+function setupSheet(){
+  const SECS=[
+    {k:'ETF',t:'ETF & actions',ic:'etf',col:'--c2',q:'Nombre de parts',opts:ETF_LIST.map(([n,isin,sy,ex,cu])=>({id:'E'+sy,l:n.replace(/ UCITS ETF/,''),sub:sy+' · '+ex,make:q=>({name:n,isin,symbol:sy,exchange:ex,currency:cu,holder:'App bancaire',qty:q,buyPrice:0,price:0})}))},
+    {k:'Crypto',t:'Cryptos',ic:'coin',col:'--c4',q:'Quantité',opts:CRYPTO_LIST.map(([n,sy,id])=>({id:'C'+id,l:n,sub:sy,make:q=>({name:n,cgId:id,qty:q,buyPrice:0,price:0})}))},
+    {k:'3e pilier',t:'3e pilier',ic:'shield',col:'--c3',q:'Solde actuel',money:true,named:true,opts:[{id:'P1',l:'3a en banque',make:(q,nm)=>({provider:nm||'3a banque',type:'3a banque',balance:q,ytd:0})},{id:'P2',l:'3a en assurance',make:(q,nm)=>({provider:nm||'3a assurance',type:'3a assurance',balance:q,ytd:0})},{id:'P3',l:'Un autre 3a',make:(q,nm)=>({provider:nm||'3a',type:'3a banque',balance:q,ytd:0})}]},
+    {k:'Épargne',t:'Épargne',ic:'piggy',col:'--c1',q:'Solde actuel',money:true,named:true,opts:[{id:'S1',l:'Compte épargne',make:(q,nm)=>({name:nm||'Compte épargne',bank:'',balance:q,rate:0})},{id:'S2',l:'Réserve d\'urgence',make:(q,nm)=>({name:nm||'Réserve d\'urgence',bank:'',balance:q,rate:0})}]}];
+  const sel={}, filt={};
+  const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
+  const draw=()=>{
+    body.innerHTML=`<div class="shh"><h2>Que possèdes-tu ?</h2><button class="x" aria-label="Fermer">×</button></div><p class="note" style="margin:-4px 0 10px">Touche ce que tu as, puis indique la quantité ou le solde. Tu pourras tout changer plus tard.</p>`;
+    SECS.forEach(sec=>{ const w=document.createElement('div'); w.className='stp'; w.style.setProperty('--tc',`var(${sec.col})`);
+      const list=sec.opts.filter(o=>!filt[sec.k]||norm(o.l+' '+(o.sub||'')).includes(norm(filt[sec.k]))).slice(0,filt[sec.k]?20:(sec.opts.length>4?10:4));
+      w.innerHTML=`<h3 class="sub">${ico(sec.ic,16)} ${sec.t}</h3>${sec.opts.length>4?`<input class="fpq stq" type="search" placeholder="Chercher (ex. ${sec.k==='ETF'?'S&P 500, World':'Bitcoin, SOL'})" value="${esc(filt[sec.k]||'')}">`:''}<div class="stc"></div><div class="str"></div>`;
+      const cc=w.querySelector('.stc'); list.forEach(o=>{ const b=document.createElement('button'); b.className=sel[o.id]?'on':''; b.textContent=(sel[o.id]?'✓ ':'')+o.l; b.onclick=()=>{ if(sel[o.id]) delete sel[o.id]; else sel[o.id]={o,sec,q:'',nm:''}; draw(); }; cc.appendChild(b); });
+      const qi=w.querySelector('.stq'); if(qi){ qi.oninput=()=>{ filt[sec.k]=qi.value; const pos=qi.selectionStart; draw(); const n=body.querySelectorAll('.stq')[SECS.filter(x=>x.opts.length>4).indexOf(sec)]; n.focus(); try{n.setSelectionRange(pos,pos);}catch(e){} }; }
+      const rr=w.querySelector('.str'); Object.values(sel).filter(x=>x.sec===sec).forEach(x=>{ const r=document.createElement('div'); r.className='strow';
+        r.innerHTML=`<b>${esc(x.o.l)}</b>${sec.named?`<input class="stn" placeholder="Nom (ex. ta banque)" value="${esc(x.nm)}">`:''}<label class="prefin"><input type="number" inputmode="decimal" step="any" placeholder="${sec.q}" value="${esc(x.q)}">${sec.money?`<span>${esc(D.settings.currency)}</span>`:''}</label>`;
+        r.querySelector('.prefin input').oninput=e=>x.q=e.target.value; const nn=r.querySelector('.stn'); if(nn) nn.oninput=e=>x.nm=e.target.value; rr.appendChild(r); });
+      body.appendChild(w); });
+    const n=Object.keys(sel).length; const bar=document.createElement('div'); bar.className='shb';
+    bar.innerHTML=`<button class="btn ghost" id="stSkip">Plus tard</button><button class="btn" id="stOk">${n?'Ajouter ('+n+')':'Valider'}</button>`; body.appendChild(bar);
+    body.querySelector('.x').onclick=closeSheet; $('#stSkip').onclick=()=>{ closeSheet(); toast('Ajoute tes chiffres avec le bouton +'); };
+    $('#stOk').onclick=()=>{ Object.values(sel).forEach(x=>{ D[WLIST[x.sec.k]].push(x.o.make(num(x.q),String(x.nm||'').trim())); });
+      save(); closeSheet(); render(); toast(n?n+' placement'+(n>1?'s':'')+' ajouté'+(n>1?'s':'')+' ✓':'Ajoute tes chiffres avec le bouton +'); if(n&&(D.cryptos.length||D.etfs.length)) setTimeout(()=>refreshPrices({silent:true}),300); };
+  };
+  draw(); $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+}
 function showWelcome(){ $('#welcome').classList.remove('hidden'); document.body.style.overflow='hidden'; }
 function hideWelcome(){ $('#welcome').classList.add('hidden'); document.body.style.overflow=''; }
-function startEmpty(){ FIRST_RUN=false; D.isDemo=false; const keep={...D.settings}; D=emptyData(); Object.assign(D.settings,{currency:keep.currency}); hideWelcome(); save(); goto('home'); toast('C’est parti : ajoute tes chiffres avec le bouton +'); }
+function startEmpty(){ FIRST_RUN=false; D.isDemo=false; const keep={...D.settings}; D=emptyData(); Object.assign(D.settings,{currency:keep.currency}); hideWelcome(); save(); goto('home'); setupSheet(); }
 function startDemo(){ D=structuredClone(SAMPLE); D._v8cry=true; D.isDemo=true; D.tx=demoTx(); D.history=demoHistory(); D.demoHistory=true; hideWelcome(); goto('home'); }
 function quitDemo(){ D=emptyData(); FIRST_RUN=true; closeSheet(); render(); showWelcome(); }
 $('#wStart').onclick=startEmpty; $('#wDemo').onclick=startDemo;
