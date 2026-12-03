@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='56';
+const APP_VER='57';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -2737,7 +2737,10 @@ $('#wImp').onchange=e=>{ const f=e.target.files[0]; if(!f) return; f.text().then
 })();
 
 /* ============ Démarrage ============ */
-if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol==='https:'&&!/claude/.test(location.hostname)){
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(reg=>{ reg.update().catch(()=>{}); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) reg.update().catch(()=>{}); }); }).catch(()=>{});
+  // quand une nouvelle version prend la main, on recharge une fois pour l'afficher
+  let swReloaded=false; navigator.serviceWorker.addEventListener('controllerchange',()=>{ if(swReloaded) return; swReloaded=true; location.reload(); }); }
 lockAtStart();
 if(D.fxCache) Object.assign(FX,D.fxCache);
 if(D._needDemoTx){ delete D._needDemoTx; if(!D.tx.length) D.tx=demoTx(); }
