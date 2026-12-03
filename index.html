@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='57';
+const APP_VER='58';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -1001,7 +1001,11 @@ function viewHomeTotal(m,c){
   else m.appendChild(section('Répartition du patrimoine','<p class="note" style="margin:0">Ajoute tes comptes et placements dans Patrimoine pour voir la répartition.</p>'));
   // 3b. Dépenses du mois choisi : 6 rubriques les plus chères + répartition + solde
   { const cm=ym(today()); const mk=homeMk||cm; const L=monthName(mk,true);
-    const inc=monthIncome(mk).total, exBy=monthTotals(mk), exp=sumObj(exBy), solde=inc-exp;
+    const inc=monthIncome(mk).total, exBy=monthTotals(mk), exp=sumObj(exBy);
+    // ce qui part dans le patrimoine ce mois : versements mensuels actifs + versements/achats uniques du mois
+    const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
+    const invM=D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>ym(t.date||'')===mk&&['Achat','Versement'].includes(t.type)).reduce((a,t)=>a+tb(t),0);
+    const solde=inc-exp-invM;
     const EC=['#f43f5e','#06b6d4','#f59e0b','#8b5cf6','#3b82f6','#ec4899'];
     const all=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
     m.insertAdjacentHTML('beforeend',`<div class="mnav hmnav"><button aria-label="Mois précédent" id="hmP">‹</button><b>${L.charAt(0).toUpperCase()+L.slice(1)}</b><button aria-label="Mois suivant" id="hmN" ${mk>=cm?'disabled':''}>›</button></div>`);
@@ -1013,8 +1017,9 @@ function viewHomeTotal(m,c){
       m.appendChild(row); }
     let parts=all.map(([l,v],i)=>({l,v,col:EC[i%6]}));
     if(parts.length>6){ const rest=parts.slice(6).reduce((a,x)=>a+x.v,0); parts=parts.slice(0,6).concat([{l:'Autres',v:rest,col:'#94a3b8'}]); }
+    if(invM>0) parts.push({l:'Patrimoine',v:invM,col:css('--c2')});
     if(solde>0) parts.push({l:'Solde',v:solde,col:css('--border')});
-    const base=Math.max(inc,exp)||1;
+    const base=Math.max(inc,exp+invM)||1;
     const w2=document.createElement('div');
     if(parts.length){ const rw=document.createElement('div'); rw.className='repw';
       const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.height='140px'; bx2.style.width='140px'; bx2.style.flex='none';
@@ -1024,7 +1029,7 @@ function viewHomeTotal(m,c){
       rw.append(bx2,lg2); w2.appendChild(rw);
       setTimeout(()=>chart(cv2,{type:'doughnut',data:{labels:parts.map(x=>x.l),datasets:[{data:parts.map(x=>Math.round(x.v)),backgroundColor:parts.map(x=>x.col),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+money(x.raw)}}}}}),0); }
     else w2.insertAdjacentHTML('beforeend','<p class="note" style="margin:0">Aucune dépense pour ce mois.</p>');
-    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>
+    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}
       <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>`);
     const sec=section('Répartition des dépenses',w2,{right:'<span class="chev">›</span>'}); sec.setAttribute('role','button'); sec.style.cursor='pointer';
     sec.onclick=()=>{ setBSub('dash'); goto('budget'); setTimeout(()=>{ const h=[...document.querySelectorAll('#main h2,#main h3')].find(x=>x.textContent.trim()==='Revenus et dépenses'); if(h) h.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
