@@ -329,6 +329,12 @@ html,body{overscroll-behavior-y:contain}
 #lock label.f{text-align:left}#lock input{font-size:18px!important;padding:12px!important;border-radius:14px!important}
 #lock .row{flex-direction:column;align-items:stretch}#lock .btn{padding:13px;font-size:16px}
 .shake{animation:shake .35s}@keyframes shake{25%{transform:translateX(-8px)}50%{transform:translateX(8px)}75%{transform:translateX(-4px)}}
+.hassug{position:relative}
+.sug{position:absolute;left:0;right:0;top:100%;margin-top:4px;z-index:5;background:var(--card);border:1px solid var(--border);border-radius:16px;box-shadow:0 12px 32px #1b1f3b26;max-height:280px;overflow-y:auto;padding:4px;animation:rise .25s var(--ease)}
+.sug button{all:unset;box-sizing:border-box;display:flex;flex-direction:column;width:100%;padding:10px 12px;border-radius:12px;cursor:pointer;color:var(--text)}
+.sug button:hover,.sug button:active{background:var(--chip)}.sug b{font-size:14.5px;font-weight:600}.sug small{font-size:12px;color:var(--muted);font-weight:500}
+.fhint{color:var(--pos);font-weight:500;font-size:12px}
+.errl{margin:4px 0 0;padding-left:0;list-style:none;color:var(--warn);font-size:13px}.errl li{padding:3px 0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -370,6 +376,24 @@ html,body{overscroll-behavior-y:contain}
 <script>
 /* ============ Données & stockage ============ */
 const KEY='monbudget.v1';
+/* Listes de suggestions (hors ligne) ; la recherche en ligne complète quand le réseau le permet */
+const CRYPTO_LIST=[['Bitcoin','BTC','bitcoin'],['Ethereum','ETH','ethereum'],['Solana','SOL','solana'],['XRP','XRP','ripple'],['BNB','BNB','binancecoin'],['Cardano','ADA','cardano'],['Dogecoin','DOGE','dogecoin'],['Tron','TRX','tron'],['Avalanche','AVAX','avalanche-2'],['Chainlink','LINK','chainlink'],['Polkadot','DOT','polkadot'],['Toncoin','TON','the-open-network'],['Shiba Inu','SHIB','shiba-inu'],['Litecoin','LTC','litecoin'],['Bitcoin Cash','BCH','bitcoin-cash'],['Uniswap','UNI','uniswap'],['NEAR Protocol','NEAR','near'],['Stellar','XLM','stellar'],['Sui','SUI','sui'],['Aptos','APT','aptos'],['Internet Computer','ICP','internet-computer'],['Ethereum Classic','ETC','ethereum-classic'],['Monero','XMR','monero'],['Hedera','HBAR','hedera-hashgraph'],['Cosmos','ATOM','cosmos'],['Filecoin','FIL','filecoin'],['Arbitrum','ARB','arbitrum'],['Optimism','OP','optimism'],['Render','RENDER','render-token'],['Injective','INJ','injective-protocol'],['The Graph','GRT','the-graph'],['Aave','AAVE','aave'],['Algorand','ALGO','algorand'],['VeChain','VET','vechain'],['Tezos','XTZ','tezos'],['Pepe','PEPE','pepe'],['Bittensor (TAO)','TAO','bittensor'],['Ondo','ONDO','ondo-finance'],['GRAM','GRAM','gram'],['Kaspa','KAS','kaspa'],['Sei','SEI','sei-network'],['Celestia','TIA','celestia'],['Fetch.ai','FET','fetch-ai'],['Quant','QNT','quant-network'],['Hyperliquid','HYPE','hyperliquid'],['Worldcoin','WLD','worldcoin-wld'],['Jupiter','JUP','jupiter-exchange-solana'],['Bonk','BONK','bonk'],['Polygon','POL','polygon-ecosystem-token'],['Cronos','CRO','crypto-com-chain'],['Stacks','STX','blockstack'],['Immutable','IMX','immutable-x'],['Ethena','ENA','ethena'],['Pendle','PENDLE','pendle'],['Tether','USDT','tether'],['USD Coin','USDC','usd-coin'],['Wrapped Bitcoin','WBTC','wrapped-bitcoin']];
+const ETF_LIST=[ // [nom, ISIN, symbole, bourse, devise]
+  ['Vanguard S&P 500 UCITS ETF (USD) Acc','IE00BFMXXD54','VUAA','LSE','USD'],
+  ['Vanguard S&P 500 UCITS ETF (USD) Dist','IE00B3XXRP09','VUSA','SIX','USD'],
+  ['Amundi MSCI Semiconductors ESG Screened UCITS ETF Acc','LU1900066033','CHIP','SIX','USD'],
+  ['iShares Core S&P 500 UCITS ETF (Acc)','IE00B5BMR087','CSSPX','SIX','USD'],
+  ['iShares Core MSCI World UCITS ETF (Acc)','IE00B4L5Y983','SWDA','SIX','CHF'],
+  ['Vanguard FTSE All-World UCITS ETF (Dist)','IE00B3RBWM25','VWRL','SIX','CHF'],
+  ['Vanguard FTSE All-World UCITS ETF (Acc)','IE00BK5BQT80','VWRA','LSE','USD'],
+  ['iShares Core SPI (CH)','CH0237935652','CHSPI','SIX','CHF'],
+  ['iShares SMI (CH)','CH0008899764','CSSMI','SIX','CHF'],
+  ['iShares Nasdaq 100 UCITS ETF (Acc)','IE00B53SZB19','CSNDX','SIX','USD'],
+  ['iShares Core MSCI EM IMI UCITS ETF (Acc)','IE00BKM4GZ66','EIMI','LSE','USD'],
+  ['Xtrackers MSCI World UCITS ETF 1C','IE00BJ0KDQ92','XDWD','XETRA','EUR'],
+  ['VanEck Semiconductor UCITS ETF','IE00BMC38736','SMH','LSE','USD'],
+  ['iShares S&P 500 Information Technology Sector UCITS ETF','IE00B3WJKG14','IUIT','LSE','USD'],
+  ['ZKB Gold ETF (CHF)','CH0139101593','ZGLD','SIX','CHF']];
 const CRYPTO_IDS={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',solana:'solana',sol:'solana',chainlink:'chainlink',link:'chainlink',ondo:'ondo-finance',tao:'bittensor',bittensor:'bittensor',gram:'gram'};
 function NEW_CRYPTOS(){ return [['Solana','solana'],['Chainlink','chainlink'],['Ondo','ondo-finance'],['Bittensor (TAO)','bittensor'],['GRAM','gram']].map(([name,cgId])=>({name,cgId,qty:0,buyPrice:0,price:0,updated:''})); }
 const SAMPLE = {
@@ -1074,14 +1098,34 @@ function cats(){ return [...new Set([...D.expenses.map(e=>e.category),...D.extra
 function field(f,vals){
   const w=document.createElement('label'); w.className='ff';
   w.innerHTML=`<span>${f.label}${f.opt?' <i>(facultatif)</i>':''}</span>`;
+  if(f.hint){ const h=f.hint(vals); if(h) setTimeout(()=>w.insertAdjacentHTML('beforeend',`<small class="fhint">✓ ${esc(h)}</small>`),0); }
   let inp;
   if(f.type==='seg'){ inp=document.createElement('div'); inp.className='seg'; f.options.forEach(o=>{ const b=document.createElement('button'); b.type='button'; b.textContent=o; if(vals[f.k]===o)b.className='on'; b.onclick=()=>{ vals[f.k]=o; [...inp.children].forEach(x=>x.className=x===b?'on':''); if(f.rebuild) f.rebuild(); }; inp.appendChild(b); }); }
   else if(f.type==='select'){ inp=document.createElement('select'); (typeof f.options==='function'?f.options(vals):f.options).forEach(o=>{ const op=document.createElement('option'); op.value=op.textContent=o; if(vals[f.k]===o)op.selected=true; inp.appendChild(op); }); if(!vals[f.k]||![...inp.options].some(o=>o.value===vals[f.k])) vals[f.k]=inp.value; inp.onchange=()=>{vals[f.k]=inp.value; if(f.rebuild)f.rebuild();}; }
   else { inp=document.createElement('input'); inp.type=f.type==='money'?'number':(f.type||'text'); if(f.type==='money'||f.type==='number'){ inp.inputMode='decimal'; inp.step='any'; }
     if(f.list){ const id='dl'+Math.random().toString(36).slice(2,7); inp.setAttribute('list',id); const dl=document.createElement('datalist'); dl.id=id; f.list().forEach(o=>{const op=document.createElement('option');op.value=o;dl.appendChild(op);}); w.appendChild(dl); }
-    inp.placeholder=f.ph||''; inp.value=vals[f.k]??''; inp.oninput=()=>{ vals[f.k]=(f.type==='money'||f.type==='number')?(inp.value===''?'':parseFloat(inp.value)):inp.value; }; }
+    inp.placeholder=f.ph||''; inp.value=vals[f.k]??''; inp.oninput=()=>{ vals[f.k]=(f.type==='money'||f.type==='number')?(inp.value===''?'':parseFloat(inp.value)):inp.value; if(f.suggest&&f.k==='name'){ delete vals.cgId; } }; }
+  if(f.suggest){ w.classList.add('hassug'); setTimeout(()=>attachSuggest(inp,w,f,vals),0); }
   if(f.type==='money'){ const g=document.createElement('div'); g.className='money'; g.appendChild(inp); g.insertAdjacentHTML('beforeend',`<em>${f.unit||D.settings.currency}</em>`); w.appendChild(g); } else w.appendChild(inp);
   return w;
+}
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
+async function suggestCrypto(q){ const n=norm(q); const loc=CRYPTO_LIST.filter(([nm,sy])=>norm(nm).includes(n)||norm(sy).startsWith(n)).slice(0,8).map(([nm,sy,id])=>({label:nm,sub:sy,set:{name:nm,cgId:id}}));
+  return {loc,remote:async()=>{ if(n.length<2) return []; const r=await fetch(cgUrl('search?query='+encodeURIComponent(q))); const j=await r.json();
+    return (j.coins||[]).slice(0,10).map(c=>({label:c.name,sub:c.symbol+(c.market_cap_rank?' · n° '+c.market_cap_rank:''),set:{name:c.name,cgId:c.id}})); }}; }
+async function suggestEtf(q){ const n=norm(q); const loc=ETF_LIST.filter(e=>norm(e[0]).includes(n)||norm(e[2]).startsWith(n)||norm(e[1]).startsWith(n)).slice(0,8).map(([nm,isin,sy,ex,cur])=>({label:nm,sub:sy+' · '+ex+' · '+cur,set:{name:nm,isin,symbol:sy,exchange:ex,currency:cur}}));
+  return {loc,remote:async()=>{ if(n.length<2) return []; const r=await fetch('https://api.twelvedata.com/symbol_search?'+new URLSearchParams({symbol:q,outputsize:20})); const j=await r.json();
+    return (j.data||[]).filter(x=>/etf|fund/i.test(x.instrument_type||'')).slice(0,10).map(x=>({label:x.instrument_name,sub:x.symbol+' · '+x.exchange+' · '+x.currency,set:{name:x.instrument_name,symbol:x.symbol,exchange:x.exchange,currency:['CHF','USD','EUR'].includes(x.currency)?x.currency:'USD'}})); }}; }
+function attachSuggest(inp,wrap,f,vals){
+  const box=document.createElement('div'); box.className='sug hidden'; wrap.appendChild(box); let tm=null, seq=0;
+  const show=list=>{ if(!list.length){ box.classList.add('hidden'); return; } box.innerHTML=''; list.forEach(it=>{ const b=document.createElement('button'); b.type='button'; b.innerHTML=`<b>${esc(it.label)}</b><small>${esc(it.sub||'')}</small>`;
+      b.onmousedown=e=>e.preventDefault(); b.onclick=()=>{ Object.assign(vals,it.set); box.classList.add('hidden'); if(f._build) f._build(); }; box.appendChild(b); }); box.classList.remove('hidden'); };
+  const run=async()=>{ const q=inp.value.trim(), my=++seq; if(!q){ show([]); return; } const r=await f.suggest(q); if(my!==seq) return; show(r.loc);
+    try{ const rem=await r.remote(); if(my!==seq) return; const seen=new Set(r.loc.map(x=>norm(x.label))); show(r.loc.concat(rem.filter(x=>!seen.has(norm(x.label)))).slice(0,12)); }catch(e){} };
+  inp.addEventListener('input',()=>{ clearTimeout(tm); tm=setTimeout(run,220); });
+  inp.addEventListener('focus',()=>{ if(inp.value.trim()) run(); });
+  inp.addEventListener('blur',()=>setTimeout(()=>box.classList.add('hidden'),150));
+  inp.autocomplete='off';
 }
 function openSheet({title,types,type,fields,save,del,extra}){
   const body=$('#sheetBody'); const vals={};
@@ -1093,7 +1137,7 @@ function openSheet({title,types,type,fields,save,del,extra}){
       types.forEach(([k,ic,col])=>{ const b=document.createElement('button'); b.type='button'; b.style.setProperty('--tc',`var(${col})`); b.innerHTML=`<span class="ti">${ico(ic,18)}</span>${k}`; if(k===cur)b.className='on';
         b.onclick=()=>{ cur=k; for(const x in vals) delete vals[x]; build(); }; tg.appendChild(b); });
       body.appendChild(tg); }
-    const fs=fields(cur,vals); fs.forEach(f=>{ if(f.show&&!f.show(vals)) return; f.rebuild=f.rebuildOnChange?build:null; if(vals[f.k]===undefined&&f.def!==undefined) vals[f.k]=f.def; body.appendChild(field(f,vals)); });
+    const fs=fields(cur,vals); fs.forEach(f=>{ if(f.show&&!f.show(vals)) return; f.rebuild=f.rebuildOnChange?build:null; f._build=build; if(vals[f.k]===undefined&&f.def!==undefined) vals[f.k]=f.def; body.appendChild(field(f,vals)); });
     if(extra) extra(cur,body);
     const bar=document.createElement('div'); bar.className='shb';
     if(del){ const d=document.createElement('button'); d.className='btn ghost dang'; d.textContent='Supprimer'; d.onclick=()=>{ del(); closeSheet(); }; bar.appendChild(d); }
@@ -1373,8 +1417,8 @@ function wealthSheet(kind,idx){
     fields:(t,v)=>{
       if(editing&&!v._loaded){ const r=D[WLIST[t]][idx]; Object.assign(v,r); v._loaded=true; const pl=D.plans.find(p=>p.kind===t&&p.ref===r[WNAME[t]]); if(pl) v.monthly=pl.amount; }
       return ({
-      'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'ex. iShares MSCI World',req:true},{k:'qty',label:'Nombre de parts',type:'number',req:true},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
-      'Crypto':[{k:'name',label:'Nom',ph:'ex. Solana',req:true},{k:'qty',label:'Quantité',type:'number',req:true},{k:'buyPrice',label:'Prix d\'achat moyen',type:'money',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',opt:true,ph:'automatique avec la clé API'},monthly],
+      'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'Tape un nom ou un symbole (ex. S&P 500, VUAA)',req:true,suggest:suggestEtf},{k:'qty',label:'Nombre de parts',type:'number',req:true},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
+      'Crypto':[{k:'name',label:'Nom',ph:'Tape un nom (ex. Sol, Bitcoin)',req:true,suggest:suggestCrypto,hint:v=>v.cgId?'Reliée au cours CoinGecko : '+v.cgId:''},{k:'qty',label:'Quantité',type:'number',req:true},{k:'buyPrice',label:'Prix d\'achat moyen',type:'money',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',opt:true,ph:'automatique avec la clé API'},monthly],
       '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},monthly],
       'Épargne':[{k:'name',label:'Nom du compte',ph:'Compte épargne…',req:true},{k:'bank',label:'Banque',opt:true},{k:'balance',label:'Solde',type:'money',req:true},{k:'rate',label:'Taux d\'intérêt (%)',type:'number',opt:true},monthly],
       'Bien':[{k:'name',label:'Nom',ph:'Voiture, appartement…',req:true},{k:'category',label:'Catégorie',opt:true},{k:'value',label:'Valeur estimée',type:'money',req:true}],
@@ -1385,7 +1429,7 @@ function wealthSheet(kind,idx){
     save:(t,v)=>{
       const rec={
         'ETF':()=>({name:v.name,isin:v.isin||'',symbol:v.symbol||'',exchange:v.exchange||'',currency:v.currency||'CHF',holder:v.holder||'App bancaire',qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
-        'Crypto':()=>({name:v.name,cgId:v.cgId||CRYPTO_IDS[String(v.name).toLowerCase().trim()]||String(v.name).toLowerCase().trim().replace(/\s+/g,'-'),qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
+        'Crypto':()=>({name:v.name,cgId:v.cgId||(CRYPTO_LIST.find(c=>norm(c[0])===norm(v.name)||norm(c[1])===norm(v.name))||[])[2]||CRYPTO_IDS[String(v.name).toLowerCase().trim()]||String(v.name).toLowerCase().trim().replace(/\s+/g,'-'),qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
         '3e pilier':()=>({provider:v.provider,type:v.type||'3a banque',balance:num(v.balance),ytd:num(v.ytd)}),
         'Épargne':()=>({name:v.name,bank:v.bank||'',balance:num(v.balance),rate:num(v.rate)}),
         'Bien':()=>({name:v.name,category:v.category||'',value:num(v.value)}),
@@ -1508,7 +1552,7 @@ function viewSettings(m){
   const s=D.settings; backBar(m,'Accueil','home'); m.insertAdjacentHTML('beforeend','<h2 class="pt">Réglages</h2>');
   const g=document.createElement('div'); g.className='grid';
   const field=(k,l,type='text',ph='')=>{ const lab=document.createElement('label'); lab.className='f'; lab.textContent=l; const i=document.createElement('input'); i.type=type; i.value=s[k]; i.placeholder=ph; if(type==='number')i.step='any';
-    i.onchange=()=>{s[k]=type==='number'?parseFloat(i.value)||0:i.value.trim();save();toast('Enregistré');}; lab.appendChild(i); g.appendChild(lab); };
+    i.onchange=async()=>{s[k]=type==='number'?parseFloat(i.value)||0:i.value.trim();save(); if(/Key$/.test(k)&&s[k]){ toast('Clé enregistrée, mise à jour des cours…'); D.pxDate=''; await refreshPrices(); } else toast('Enregistré');}; lab.appendChild(i); g.appendChild(lab); };
   field('cgKey','Clé API CoinGecko (Demo)','password','CG-…');
   field('eodKey','Clé API EODHD (ETF, conseillée pour SIX et Londres)','password','');
   field('tdKey','Clé API Twelve Data (ETF, autre choix)','password','');
@@ -1517,6 +1561,11 @@ function viewSettings(m){
   field('birthYear','Année de naissance (retraite)','number','ex. 1998');
   const cl=document.createElement('label'); cl.className='f'; cl.textContent='Devise de référence'; cl.appendChild(currencySelect()); cl.querySelector('select').id='curSel2'; g.prepend(cl);
   m.appendChild(card('Clés API et réglages',g,''));
+  const lr=D.lastRefresh; const st=document.createElement('div');
+  st.innerHTML=(lr?`<p style="margin:0 0 6px">Dernière mise à jour : <b>${esc(lr.at)}</b> · ${lr.ok} cours reçus</p>${lr.err.length?'<ul class="errl">'+lr.err.map(x=>`<li>⚠ ${esc(x)}</li>`).join('')+'</ul>':'<p class="pos" style="margin:0">✓ Tout fonctionne</p>'}`:'<p class="note" style="margin:0">Pas encore de mise à jour des cours.</p>')
+    +'<button class="btn" id="tryNow" style="margin-top:10px;width:100%">Mettre à jour les cours maintenant</button>';
+  m.appendChild(card('État des cours',st,''));
+  $('#tryNow').onclick=async()=>{ toast('Mise à jour…'); await refreshPrices(); goto('settings'); };
   m.appendChild(card('',`<p class="note">Les clés restent dans ce navigateur uniquement, ne les envoie à personne. Avec les clés, tirer l\'écran vers le bas met à jour les cours actuels, et une fois par jour l'app récupère aussi les cours passés pour tracer tes courbes ETF et crypto (quantité actuelle × cours de chaque jour ; crypto : 1 an, ETF : jusqu'à 5 ans). Renseigne le symbole et la bourse de chaque ETF (ex. VUAA + LSE, CHIP + SIX). EODHD : clé gratuite sur eodhd.com (20 appels par jour, suffisant pour 2 ETF) ; si elle est remplie, elle est utilisée à la place de Twelve Data. CoinGecko : clé « Demo » gratuite sur coingecko.com/api. Twelve Data : plan gratuit sur twelvedata.com (limite d'appels par minute). Les taux de change viennent de Frankfurter (taux BCE, sans clé). Changer de devise convertit tous vos montants au taux du jour; les ETF gardent leur devise de cotation et sont convertis à l'affichage.</p>`));
 
   const pw=document.createElement('div'); pw.className='row';
@@ -1577,19 +1626,21 @@ async function changeCurrency(to){
   toast('Montants convertis en '+to+' (1 '+from+' = '+fmt(rate,4)+' '+to+')');
 }
 function currencySelect(){ const sel=document.createElement('select'); sel.id='curSel'; CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;if(c===D.settings.currency)o.selected=true;sel.appendChild(o);}); sel.onchange=()=>changeCurrency(sel.value); return sel; }
-async function refreshPrices(){
+function cgUrl(path){ const k=(D.settings.cgKey||'').trim(); return 'https://api.coingecko.com/api/v3/'+path+(k?(path.includes('?')?'&':'?')+'x_cg_demo_api_key='+encodeURIComponent(k):''); }
+function httpMsg(st,who){ return st===401||st===403?'clé '+who+' refusée (vérifie-la)':st===429?'trop de demandes, réessaie dans 1 minute':st===404?'introuvable':'erreur '+st; }
+async function refreshPrices(opt={}){
   const s=D.settings, now=new Date().toLocaleString('fr-CH',{dateStyle:'short',timeStyle:'short'}); let ok=0, err=[];
   await refreshFx();
   if(D.cryptos.length){
     try{
       const ids=D.cryptos.map(c=>c.cgId).filter(Boolean).join(',');
       const vs=s.currency.toLowerCase();
-      const h=s.cgKey?{'x-cg-demo-api-key':s.cgKey}:{};
-      const r=await fetch(`https://api.coingecko.com/api/v3/simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${vs}`,{headers:h});
-      if(!r.ok) throw new Error('HTTP '+r.status);
+      if(!ids) throw new Error('aucune crypto reconnue');
+      const r=await fetch(cgUrl(`simple/price?ids=${encodeURIComponent(ids)}&vs_currencies=${vs}`));
+      if(!r.ok) throw new Error(httpMsg(r.status,'CoinGecko'));
       const j=await r.json();
-      D.cryptos.forEach(c=>{ if(j[c.cgId]?.[vs]){ c.price=j[c.cgId][vs]; c.updated=now; ok++; } });
-    }catch(e){ err.push('CoinGecko ('+e.message+')'); }
+      let nf=[]; D.cryptos.forEach(c=>{ if(j[c.cgId]?.[vs]){ c.price=j[c.cgId][vs]; c.updated=now; ok++; } else nf.push(c.name); }); if(nf.length) err.push('Crypto sans cours : '+nf.join(', '));
+    }catch(e){ err.push('CoinGecko : '+(e.message==='Failed to fetch'?'pas de connexion ou accès bloqué':e.message)); }
   }
   if(s.eodKey){
     for(const e of D.etfs){ if(!e.symbol) continue; try{ e.price=await eodPrice(e); e.updated=now; ok++; }catch(x){ err.push(e.symbol+' ('+x.message+')'); } }
@@ -1604,8 +1655,8 @@ async function refreshPrices(){
     for(const w of D.watch){ const k=await quote(w.symbol,w.exchange); if(!k.err){ w.price=k.price; w.change=k.change; ok++; } }
   } else if(D.etfs.length) err.push('ETF : ajoutez une clé EODHD ou Twelve Data');
   if(D.pxDate!==today()&&(s.eodKey||s.tdKey||s.cgKey)){ save(); await fetchPriceHistory(true); }
-  save(); render();
-  toast(ok+' cours actualisés'+(err.length?' · '+err.length+' erreur(s)':''));
+  D.lastRefresh={at:now,ok,err:err.slice(0,6)}; save(); render();
+  if(!opt.silent||err.length) toast(err.length?(ok?ok+' cours à jour · ':'')+'⚠ '+err[0]+(err.length>1?' (+'+(err.length-1)+')':''):ok+' cours mis à jour ✓');
   if(err.length) console.warn('Actualisation :',err);
 }
 
@@ -1620,10 +1671,10 @@ async function eodHistory(e){ const from=new Date(Date.now()-1826*864e5).toISOSt
 /* Cours passés : reconstruit les courbes ETF et crypto à partir de l'historique des cours (quantité actuelle × cours de chaque jour) */
 async function fetchPriceHistory(silent){
   const s=D.settings; D.px=D.px||{}; let ok=0; const err=[];
-  const vs=s.currency.toLowerCase(), hd=s.cgKey?{'x-cg-demo-api-key':s.cgKey}:{};
+  const vs=s.currency.toLowerCase();
   for(const c of D.cryptos){ if(!c.cgId||!(+c.qty)) continue;
-    try{ const r=await fetch(`https://api.coingecko.com/api/v3/coins/${encodeURIComponent(c.cgId)}/market_chart?vs_currency=${vs}&days=365&interval=daily`,{headers:hd});
-      if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); const m={};
+    try{ const r=await fetch(cgUrl(`coins/${encodeURIComponent(c.cgId)}/market_chart?vs_currency=${vs}&days=365&interval=daily`));
+      if(!r.ok) throw new Error(httpMsg(r.status,'CoinGecko')); const j=await r.json(); const m={};
       (j.prices||[]).forEach(([t,v])=>{ m[new Date(t).toISOString().slice(0,10)]=v; });
       if(Object.keys(m).length){ D.px['Crypto:'+c.name]={cur:s.currency,p:m}; ok++; } else err.push(c.name);
     }catch(e){ err.push(c.name+' ('+e.message+')'); } }
@@ -1715,6 +1766,7 @@ if(FIRST_RUN) showWelcome();
 render();
 refreshFx().then(()=>{ D.fxCache={...FX}; if(!D.isDemo&&!FIRST_RUN&&!D.history.length&&!D.demoHistory){ D.history=demoHistory(); D.demoHistory=true; } else if(D.history.some(h=>h.demo&&!h.h)){ D.history=demoHistory().concat(D.history.filter(h=>!h.demo&&h.date>=today())); } save(); render(); });
 initCloud();
+setTimeout(()=>{ const s=D.settings; if(FIRST_RUN||D.isDemo||!(s.cgKey||s.eodKey||s.tdKey||D.cryptos.length)) return; let last=0; try{ last=+localStorage.getItem(KEY+'.lastAuto')||0; }catch(e){} if(Date.now()-last<3600e3) return; try{ localStorage.setItem(KEY+'.lastAuto',Date.now()); }catch(e){} refreshPrices({silent:true}); },1500);
 </script>
 </body>
 </html>
