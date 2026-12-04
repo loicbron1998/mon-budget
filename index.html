@@ -398,7 +398,7 @@ html,body{overscroll-behavior-y:contain}
 .fps{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--accent);font-weight:700;font-size:18px;flex:none}.fpo.on .fps{color:#f5b400;background:color-mix(in srgb,#f5b400 16%,transparent)}
 .cndesc p{margin:0 0 8px;line-height:1.5;font-size:14.5px}
 .chart{position:relative}
-.hspark{height:64px;margin:10px -4px 4px}.potv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.potv b{font-size:26px;font-weight:800}.wdisc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:color-mix(in srgb,#f59e0b 14%,var(--card));border:2px solid #f59e0b;border-radius:16px;padding:12px;margin:12px 0 16px;font-size:13.5px;line-height:1.45}.wdisc .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
+.hspark{height:64px;margin:10px -4px 4px}.te.pend{opacity:.6}.potv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.potv b{font-size:26px;font-weight:800}.wdisc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:color-mix(in srgb,#f59e0b 14%,var(--card));border:2px solid #f59e0b;border-radius:16px;padding:12px;margin:12px 0 16px;font-size:13.5px;line-height:1.45}.wdisc .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
 .invrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
 .inv{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:18px;padding:10px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);min-width:0;transition:transform .2s var(--ease)}
 .inv:active{transform:scale(.96)}
@@ -484,7 +484,7 @@ const ETF_LIST=[ // [nom, ISIN, symbole, bourse, devise]
   ['ZKB Gold ETF (CHF)','CH0139101593','ZGLD','SIX','CHF']];
 const CRYPTO_IDS={bitcoin:'bitcoin',btc:'bitcoin',ethereum:'ethereum',eth:'ethereum',solana:'solana',sol:'solana',chainlink:'chainlink',link:'chainlink',ondo:'ondo-finance',tao:'bittensor',bittensor:'bittensor',gram:'gram'};
 const SAMPLE = {
-  settings:{ currency:'CHF', cgKey:'', tdKey:'', eodKey:'', retEtf:6, retCrypto:8, retSavings:0.8, retP3:2.5, inflation:1, horizon:25, emergencyTarget:6, p3Cap:7258, theme:'auto', pwdHash:'', lockAfter:1 },
+  settings:{ currency:'CHF', cgKey:'', tdKey:'', eodKey:'', retEtf:6, retCrypto:8, retSavings:0.8, retP3:2.5, inflation:1, horizon:25, emergencyTarget:6, p3Cap:7258, payDay:25, theme:'auto', pwdHash:'', lockAfter:1 },
   income:[ {label:'Salaire net', amount:6800}, {label:'13e salaire (lissé)', amount:560} ],
   incomeTx:[], trades:[],
   savings:[
@@ -556,7 +556,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='61';
+const APP_VER='62';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -695,9 +695,12 @@ function monthTotals(mk,opt={}){ // total d'un mois "YYYY-MM" par catégorie
     const t=taxYear(+mk.slice(0,4)); if(t&&t.due) add('Impôts',(+t.due||0)/12); }
   return by; }
 function incMk(r){ return r.month||ym(r.date||''); }
+function payDayOf(){ const d=Math.round(+D.settings.payDay||25); return Math.min(28,Math.max(1,d)); }
+function payDateFor(mk){ return shiftMonth(mk,-1)+'-'+String(payDayOf()).padStart(2,'0'); } // budget de mk ← payé le jour de paie du mois d'avant
+function incPending(r){ return !!(r.date&&r.date>today()); }
 function monthIncome(mk){ const items=[];
   D.income.forEach(r=>{ if(!r.since||ym(r.since)<=mk) items.push({l:r.label,v:+r.amount||0,rec:true}); });
-  (D.incomeTx||[]).forEach((r,i)=>{ if(incMk(r)===mk) items.push({l:r.category,v:+r.amount||0,i}); });
+  (D.incomeTx||[]).forEach((r,i)=>{ if(incMk(r)===mk) items.push({l:r.category,v:+r.amount||0,i,pend:incPending(r),date:r.date}); });
   return {items,total:items.reduce((a,x)=>a+x.v,0)}; }
 function monthOpts(){ const cm=ym(today()), out=[]; for(let i=1;i>=-12;i--){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
 function yieldOf(h){ const b=+h.balance||0, d=h.deposited==null?b:+h.deposited||0, g=b-d; return {dep:d,g,p:d>0?g/d*100:null}; }
@@ -957,7 +960,7 @@ function homeMonth(m,c){
   $('#hmP').onclick=()=>{ homeMk=shiftMonth(mk,-1); render(); }; $('#hmN').onclick=()=>{ if(mk<cm){ homeMk=shiftMonth(mk,1); render(); } };
   const P=CAT_COLORS();
   const wi=document.createElement('div');
-  wi.innerHTML=inc.items.length?inc.items.map((x,i)=>`<div class="prow"${x.i!=null?` data-itx="${x.i}" role="button"`:''}><div class="pn"><b>${esc(x.l)}</b><small>${x.rec?'revenu mensuel fixe':'reçu pour ce mois'}</small></div><div class="pv"><b>${money(x.v)}</b></div>${x.i!=null?'<span class="chev">›</span>':''}</div>`).join('')
+  wi.innerHTML=inc.items.length?inc.items.map((x,i)=>`<div class="prow"${x.i!=null?` data-itx="${x.i}" role="button"`:''}><div class="pn"><b>${esc(x.l)}</b><small>${x.rec?'revenu mensuel fixe':x.pend?'à recevoir le '+new Date(x.date).toLocaleDateString('fr-CH'):'reçu pour ce mois'}</small></div><div class="pv"><b>${money(x.v)}</b></div>${x.i!=null?'<span class="chev">›</span>':''}</div>`).join('')
     :'<p class="note" style="margin:0">Aucun revenu pour ce mois. Touche + → Revenu et choisis le mois concerné.</p>';
   const s1=section('Revenus du mois',wi,{right:'<button class="addfav" aria-label="Ajouter un revenu">+</button>'}); s1.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(s1);
   let parts=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]).map(([l,v],i)=>({label:l,value:v,color:P[i%8]}));
@@ -1012,7 +1015,7 @@ function viewHomeTotal(m,c){
   else m.appendChild(section('Répartition du patrimoine','<p class="note" style="margin:0">Ajoute tes comptes et placements dans Patrimoine pour voir la répartition.</p>'));
   // 3b. Dépenses du mois choisi : 6 rubriques les plus chères + répartition + solde
   { const cm=ym(today()); const mk=homeMk||cm; const L=monthName(mk,true);
-    const inc=monthIncome(mk).total, exBy=monthTotals(mk), exp=sumObj(exBy);
+    const MI=monthIncome(mk), inc=MI.total, incPend=MI.items.filter(x=>x.pend).reduce((a,x)=>a+x.v,0), exBy=monthTotals(mk), exp=sumObj(exBy);
     // ce qui part dans le patrimoine ce mois : versements mensuels actifs + versements/achats uniques du mois
     const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
     const invM=D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>ym(t.date||'')===mk&&!t.fromPot&&['Achat','Versement','Réserve'].includes(t.type)&&!(t.type==='Réserve'&&t.note==='Ajustement')).reduce((a,t)=>a+tb(t),0);
@@ -1040,7 +1043,7 @@ function viewHomeTotal(m,c){
       rw.append(bx2,lg2); w2.appendChild(rw);
       setTimeout(()=>chart(cv2,{type:'doughnut',data:{labels:parts.map(x=>x.l),datasets:[{data:parts.map(x=>Math.round(x.v)),backgroundColor:parts.map(x=>x.col),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+money(x.raw)}}}}}),0); }
     else w2.insertAdjacentHTML('beforeend','<p class="note" style="margin:0">Aucune dépense pour ce mois.</p>');
-    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}
+    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois${incPend?` <small class="note">(dont ${money(incPend)} à recevoir)</small>`:''}</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}
       <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>`);
     const sec=section('Répartition des dépenses',w2,{right:'<span class="chev">›</span>'}); sec.setAttribute('role','button'); sec.style.cursor='pointer';
     sec.onclick=()=>{ setBSub('dash'); goto('budget'); setTimeout(()=>{ const h=[...document.querySelectorAll('#main h2,#main h3')].find(x=>x.textContent.trim()==='Revenus et dépenses'); if(h) h.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
@@ -1319,8 +1322,8 @@ function budgetIncome(m,c){
   w.innerHTML=D.income.length?posList(D.income.map((r,i)=>({idx:i,name:r.label,sub:fmt((+r.amount||0)/(c.income||1)*100,0)+' % de tes revenus',value:+r.amount||0,color:P[(i+1)%8]})),'Revenu'):'<p class="note" style="margin:0">Aucun revenu mensuel. Touche + puis « Revenu » et « Chaque mois » pour ajouter ton salaire.</p>';
   const sec=section('Revenus mensuels',w,{right:`<button class="addfav" aria-label="Ajouter un revenu">+</button>`}); sec.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(sec);
   const it=(D.incomeTx||[]).map((r,i)=>({...r,i})).sort((a,b)=>incMk(b).localeCompare(incMk(a))||(b.date||'').localeCompare(a.date||''));
-  if(it.length){ const w2=document.createElement('div'); w2.innerHTML=`<div class="tl">${it.slice(0,12).map(r=>`<div class="te tx" data-itx="${r.i}" role="button"><span class="td">${esc(monthName(incMk(r))+' '+incMk(r).slice(2,4))}</span><span class="tn">${esc(r.category)}</span><b class="pos">+${money(r.amount)}</b></div>`).join('')}</div>`;
-    const yr=String(new Date().getFullYear()); w2.insertAdjacentHTML('beforeend',`<div class="kv"><span>Total ${yr}</span><b>${money(it.filter(r=>incMk(r).startsWith(yr)).reduce((a,r)=>a+(+r.amount||0),0))}</b></div>`);
+  if(it.length){ const w2=document.createElement('div'); w2.innerHTML=`<div class="tl">${it.slice(0,12).map(r=>`<div class="te tx${incPending(r)?' pend':''}" data-itx="${r.i}" role="button"><span class="td">${esc(monthName(incMk(r))+' '+incMk(r).slice(2,4))}</span><span class="tn">${esc(r.category)}<small class="note" style="display:block">${r.date?(incPending(r)?'à recevoir le ':'reçu le ')+new Date(r.date).toLocaleDateString('fr-CH'):''}</small></span><b class="${incPending(r)?'note':'pos'}">+${money(r.amount)}</b></div>`).join('')}</div>`;
+    const yr=String(new Date().getFullYear()); const pend=it.filter(incPending); w2.insertAdjacentHTML('beforeend',`<div class="kv"><span>Reçu en ${yr}</span><b>${money(it.filter(r=>!incPending(r)&&(r.date||'').startsWith(yr)).reduce((a,r)=>a+(+r.amount||0),0))}</b></div>${pend.length?`<div class="kv"><span>À recevoir</span><b class="note">${money(pend.reduce((a,r)=>a+(+r.amount||0),0))}</b></div>`:''}`);
     m.appendChild(section('Revenus ponctuels',w2)); }
   if(D.income.length>1) m.appendChild(donutCard('Répartition',D.income.map((r,i)=>({label:r.label,value:+r.amount||0,color:P[(i+1)%8]})),money(c.income),'par mois'));
 }
@@ -1826,7 +1829,7 @@ function budgetSheet(type,idx,pre){
       let msg;
       if(t==='Revenu'){
         if(monthly){ D.income.push({label:cat,amount:amt_,since:date}); msg='Revenu mensuel ajouté'; }
-        else { const mk=(monthOpts().find(x=>x[1]===v.month)||[ym(today())])[0]; D.incomeTx.push({date:today(),month:mk,category:cat,amount:amt_}); msg=cat+' de '+monthName(mk,true)+' ajouté'; }
+        else { const mk=(monthOpts().find(x=>x[1]===v.month)||[ym(today())])[0]; const pd=/salaire/i.test(cat)?payDateFor(mk):today(); D.incomeTx.push({date:pd,month:mk,category:cat,amount:amt_}); msg=cat+' pour '+monthName(mk,true)+(pd>today()?' : à recevoir le '+new Date(pd).toLocaleDateString('fr-CH'):' ajouté'); }
         budgetSub='inc';
       } else if(cat==='Impôts'){
         const y=+date.slice(0,4), kk=v.taxk||'État'; let tx=taxYear(y); if(!tx){ D.taxes.push({year:y,due:0,dueE:0,dueF:0,payments:[]}); tx=taxYear(y); }
@@ -2547,6 +2550,7 @@ function viewSettings(m){
   const nin=(k,unit,ph)=>{ const l=document.createElement('label'); l.className='prefin'; const i=document.createElement('input'); i.type='number'; i.inputMode='decimal'; i.step='any'; i.value=s[k]??''; i.placeholder=ph||''; i.onchange=()=>{ s[k]=parseFloat(i.value)||0; save(); toast('Enregistré'); }; l.appendChild(i); if(unit) l.insertAdjacentHTML('beforeend',`<span>${unit}</span>`); return l; };
   prow('Devise','Pour tous les montants de l\'app',cs);
   prow('Plafond 3a','Versement maximal par an',nin('p3Cap',esc(s.currency)));
+  prow('Jour de paie','Le salaire reçu ce jour-là sert au mois suivant',nin('payDay','du mois','25'));
   prow('Réserve de sécurité','Objectif en mois de dépenses',nin('emergencyTarget','mois'));
   prow('Année de naissance','Pour calculer ta retraite',nin('birthYear','','1990'));
   m.appendChild(section(ico('gear',18)+' Préférences',pf));
