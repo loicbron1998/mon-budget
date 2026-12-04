@@ -398,7 +398,7 @@ html,body{overscroll-behavior-y:contain}
 .fps{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--accent);font-weight:700;font-size:18px;flex:none}.fpo.on .fps{color:#f5b400;background:color-mix(in srgb,#f5b400 16%,transparent)}
 .cndesc p{margin:0 0 8px;line-height:1.5;font-size:14.5px}
 .chart{position:relative}
-.hspark{height:64px;margin:10px -4px 4px}.wdisc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:color-mix(in srgb,#f59e0b 14%,var(--card));border:2px solid #f59e0b;border-radius:16px;padding:12px;margin:12px 0 16px;font-size:13.5px;line-height:1.45}.wdisc .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
+.hspark{height:64px;margin:10px -4px 4px}.potv{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.potv b{font-size:26px;font-weight:800}.wdisc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:color-mix(in srgb,#f59e0b 14%,var(--card));border:2px solid #f59e0b;border-radius:16px;padding:12px;margin:12px 0 16px;font-size:13.5px;line-height:1.45}.wdisc .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
 .invrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
 .inv{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:18px;padding:10px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);min-width:0;transition:transform .2s var(--ease)}
 .inv:active{transform:scale(.96)}
@@ -556,7 +556,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='60';
+const APP_VER='61';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -714,6 +714,15 @@ function periodFields(v){ return [
 function periodVals(v){ const since=mkOf(FROM_M(),v.fromM,ym(today()))+'-01'; const until=v.endMode==='Jusqu\'au'?lastDay(mkOf(UNTIL_M(),v.untilM,ym(today()))):null;
   if(until&&until<since){ toast('« Jusqu\'au » doit être après « À partir de »'); return null; } return {since,until}; }
 function periodLoad(v,r){ v.fromM=lblOf(FROM_M(),r.since?ym(r.since):ym(today())); if(r.until){ v.endMode='Jusqu\'au'; v.untilM=lblOf(UNTIL_M(),ym(r.until)); } else v.endMode='Sans échéance'; }
+/* Réserve à répartir : un montant fixe versé chaque mois pour la crypto ou les ETF, réparti plus tard */
+const POT='Réserve à répartir';
+function monthsActive(p,upto){ if(p.active===false) return 0; let mk=p.since?ym(p.since):upto, n=0; const end=p.until&&ym(p.until)<upto?ym(p.until):upto; while(mk<=end&&n<600){ n++; mk=shiftMonth(mk,1); } return n; }
+function potBal(kind){ const cm=ym(today());
+  const fromPlans=D.plans.filter(p=>p.kind===kind&&p.ref===POT).reduce((a,p)=>a+(+p.amount||0)*monthsActive(p,cm),0);
+  const tr=(D.trades||[]).filter(t=>t.kind===kind);
+  const added=tr.filter(t=>t.ref===POT&&t.type==='Réserve').reduce((a,t)=>a+(+t.amount||0),0);
+  const used=tr.filter(t=>t.fromPot).reduce((a,t)=>a+(+t.potAmt||+t.amount||0),0);
+  return r8(fromPlans+added-used); }
 function planActive(p,mk){ return p.active!==false&&!(p.since&&ym(p.since)>mk)&&!(p.until&&ym(p.until)<mk); }
 function expActive(e,mk){ return !(e.since&&ym(e.since)>mk)&&!(e.until&&ym(e.until)<mk); }
 const sumObj=o=>Object.values(o).reduce((a,b)=>a+b,0);
@@ -739,15 +748,16 @@ function calc(){
   const cryVal=D.cryptos.reduce((a,r)=>a+((+r.qty||0)*(+r.price||0)||(+r.valueInit||0)),0);
   const cryCost=+D.cryDeposited>0?+D.cryDeposited:D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
   const other=0, debt=0; // biens et dettes retirés de l'app
-  const gross=savings+etfVal+p3+cryVal+other;
+  const potCry=Math.max(0,potBal('Crypto')), potEtf=Math.max(0,potBal('ETF'));
+  const gross=savings+etfVal+p3+cryVal+other+potCry+potEtf;
   const net=gross-debt;
   const incYear=(D.incomeTx||[]).filter(r=>incMk(r).startsWith(String(yr))).reduce((a,r)=>a+(+r.amount||0),0);
   const monthlySurplus=income+incYear/12-monthlyExp-extraYear/12;
   const savingsRate=income?monthlySurplus/income*100:0;
   const annualExp=monthlyExp*12+extraYear;
   const fireNumber=annualExp*25;
-  const invested=etfVal+p3+cryVal+savings;
-  return {incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
+  const invested=etfVal+p3+cryVal+savings+potCry+potEtf;
+  return {potCry,potEtf,incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
     emergencyMonths:monthlyExp?savings/monthlyExp:0};
 }
 function taxYear(y){ const t=D.taxes.find(t=>+t.year===+y); if(t){ if(t.dueE==null){ t.dueE=+t.due||0; t.dueF=0; } t.payments.forEach(p=>{ if(!p.kind) p.kind='État'; }); } return t; }
@@ -876,9 +886,9 @@ const ico=(n,s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="n
 /* ============ Briques visuelles ============ */
 const CLASSES=[
   {k:'savings',label:'Épargne',icon:'piggy',color:'--c1',val:c=>c.savings},
-  {k:'etf',label:'ETF & actions',icon:'etf',color:'--c2',val:c=>c.etfVal,cost:c=>c.etfCost},
+  {k:'etf',label:'ETF & actions',icon:'etf',color:'--c2',val:c=>c.etfVal+c.potEtf,cost:c=>c.etfCost},
   {k:'p3',label:'3e pilier',icon:'shield',color:'--c3',val:c=>c.p3},
-  {k:'crypto',label:'Crypto',icon:'coin',color:'--c4',val:c=>c.cryVal,cost:c=>c.cryCost}
+  {k:'crypto',label:'Crypto',icon:'coin',color:'--c4',val:c=>c.cryVal+c.potCry,cost:c=>c.cryCost}
 ];
 function pill(v,suffix=' %'){ if(!isFinite(v)) return ''; return `<span class="pill ${v>=0?'up':'down'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v),1)}${suffix}</span>`; }
 function ring(value,max,color,center,label,sub){
@@ -1005,7 +1015,7 @@ function viewHomeTotal(m,c){
     const inc=monthIncome(mk).total, exBy=monthTotals(mk), exp=sumObj(exBy);
     // ce qui part dans le patrimoine ce mois : versements mensuels actifs + versements/achats uniques du mois
     const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
-    const invM=D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>ym(t.date||'')===mk&&['Achat','Versement'].includes(t.type)).reduce((a,t)=>a+tb(t),0);
+    const invM=D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>ym(t.date||'')===mk&&!t.fromPot&&['Achat','Versement','Réserve'].includes(t.type)&&!(t.type==='Réserve'&&t.note==='Ajustement')).reduce((a,t)=>a+tb(t),0);
     const solde=inc-exp-invM;
     const EC=['#f43f5e','#06b6d4','#f59e0b','#8b5cf6','#3b82f6','#ec4899'];
     const all=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
@@ -1074,11 +1084,13 @@ function viewWealth(m,c){
 /* --- Suivi des transactions --- */
 const TRADE_TYPES={'ETF':['Achat','Vente'],'Crypto':['Achat','Vente'],'Épargne':['Versement','Retrait','Intérêts','Solde'],'3e pilier':['Versement','Retrait','Solde']};
 const r8=x=>Math.round(x*1e8)/1e8;
-function tradeCur(kind,ref){ if(kind==='ETF'){ const h=D.etfs.find(x=>x.name===ref); return h?h.currency:'CHF'; } return D.settings.currency; }
+function tradeCur(kind,ref){ if(kind==='ETF'){ const h=D.etfs.find(x=>x.name===ref); return h?h.currency:D.settings.currency; } return D.settings.currency; }
 function applyTrade(t,sign){
   const list=D[WLIST[t.kind]], nk=WNAME[t.kind]; const h=list.find(x=>x[nk]===t.ref); if(!h) return;
   const q=+t.qty||0, p=+t.price||0, a=+t.amount||0;
   if(t.kind==='ETF'||t.kind==='Crypto'){
+    // crypto encore sans quantité (valeur seulement) : on la convertit d'abord en quantité au cours connu, sinon au cours d'achat
+    if(!(+h.qty>0)&&+h.valueInit>0&&t.type==='Achat'&&sign>0){ const px=+h.price>0?+h.price:p; if(px>0){ h.qty=r8(+h.valueInit/px); delete h.valueInit; } }
     const oq=+h.qty||0, obp=+h.buyPrice||0;
     if(t.type==='Achat'){ const nq=r8(oq+sign*q); if(sign>0) h.buyPrice=nq>0?(oq*obp+q*p)/nq:p; else if(nq>0){ const bp=(oq*obp-q*p)/nq; if(bp>0) h.buyPrice=bp; } h.qty=Math.max(0,nq); if(!(+h.price>0)) h.price=p; }
     else h.qty=Math.max(0,r8(oq-sign*q));
@@ -1112,6 +1124,9 @@ function viewTrades(m,kind){
 function tradeSheet(kind,idx,preRef){
   if(!Array.isArray(D.trades)) D.trades=[];
   const editing=idx!=null, old=editing?D.trades[idx]:null; kind=old?old.kind:kind;
+  if(old&&old.ref===POT){ openSheet({title:'Réserve '+(kind==='Crypto'?'crypto':'ETF'),type:kind,fields:(t,v)=>{ if(!v._l){ v.amount=String(old.amount); v.date=old.date; v._l=true; } return [{k:'amount',label:old.note==='Ajustement'?'Ajustement':'Montant ajouté à la réserve',type:'money',req:true},{k:'date',label:'Date',type:'date'}]; },
+      del:()=>{ const i=D.trades.indexOf(old); if(i>=0) D.trades.splice(i,1); save(); render(); toast('Supprimé'); },
+      save:(t,v)=>{ old.amount=num(v.amount); old.date=v.date||old.date; save(); return 'Modifié'; }}); return; }
   const NEW='+ Nouveau…'; const nk=WNAME[kind]; const isMkt=kind==='ETF'||kind==='Crypto';
   const names=()=>D[WLIST[kind]].map(x=>x[nk]).concat(isMkt?[NEW]:[]);
   if(!isMkt&&!D[WLIST[kind]].length){ toast('Ajoute d\'abord un compte dans Positions'); return; }
@@ -1189,6 +1204,7 @@ function wSavings(m,c){
 function wEtf(m,c){
   const P=CAT_COLORS();
   m.insertAdjacentHTML('beforeend',sumCard('--c2','etf','ETF & actions',money(c.etfVal),`Investi ${money(c.etfCost)} · ${pill((c.etfVal/c.etfCost-1)*100)} <b class="${cls(c.etfVal-c.etfCost)}">${c.etfVal>=c.etfCost?'+':'−'}${money(Math.abs(c.etfVal-c.etfCost))}</b>${planLine('ETF')}`));
+  { const pc=potCard('ETF'); if(pc) m.appendChild(pc); }
   m.appendChild(evoCard('etf',c.etfVal,'--c2'));
   const items=D.etfs.map((r,i)=>({idx:i,own:+r.qty>0,name:r.name,sub:`${esc(r.qty)} parts · ${amt(r.price,2)} ${esc(r.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:toBase(r.qty*r.price,r.currency),perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+1)%8]})).filter(x=>x.own).sort((a,b)=>b.value-a.value);
   const efav=D.etfs.map((r,i)=>({idx:i,name:r.name,sub:esc([r.symbol,r.exchange].filter(Boolean).join(' · ')||'symbole à compléter'),price:+r.price,cur:r.currency,chg:r.chg})).filter((x,i)=>!(+D.etfs[i].qty>0));
@@ -1208,6 +1224,7 @@ function wCrypto(m,c){
   const P=CAT_COLORS();
   m.insertAdjacentHTML('beforeend',sumCard('--c4','coin','Crypto',money(c.cryVal),`Investi ${money(c.cryCost)} · ${pill((c.cryVal/c.cryCost-1)*100)} · ${fmt(c.cryVal/c.gross*100,1)} % du patrimoine${planLine('Crypto')}<br><b class="${cls(c.cryVal-c.cryCost)}">${c.cryVal>=c.cryCost?'+':'−'}${money(Math.abs(c.cryVal-c.cryCost))}</b> <span class="note">· touche pour le détail</span>`));
   { const sc=m.lastElementChild; sc.setAttribute('role','button'); sc.style.cursor='pointer'; sc.onclick=()=>cryDetailSheet(); }
+  { const pc=potCard('Crypto'); if(pc) m.appendChild(pc); }
   m.appendChild(evoCard('crypto',c.cryVal,'--c4'));
   const own=r=>+r.qty>0||+r.valueInit>0;
   const items=D.cryptos.map((r,i)=>!(+r.qty>0)&&+r.valueInit>0?({idx:i,name:r.name,sub:'quantité calculée au prochain chargement des cours',value:+r.valueInit,perf:null,color:P[(i+3)%8]}):({idx:i,name:r.name,sub:`${esc(r.qty)} · cours ${fmt(r.price,r.price<1?4:2)} ${esc(D.settings.currency)}${r.chg!=null?' ('+(r.chg>=0?'+':'')+fmt(r.chg,1)+' % 24 h)':''}`,value:r.qty*r.price,perf:r.buyPrice?(r.price/r.buyPrice-1)*100:null,color:P[(i+3)%8]})).filter(x=>own(D.cryptos[x.idx])).sort((a,b)=>b.value-a.value);
@@ -1216,6 +1233,20 @@ function wCrypto(m,c){
   m.appendChild(section('Mes cryptos',items.length?posList(items,'Crypto'):'<p class="note" style="margin:0">Aucune crypto détenue pour l\'instant.</p>'));
   m.appendChild(favCard('Favoris · cours actuels',cfav,'Crypto','+ Suivre une crypto'));
 }
+function potCard(kind){
+  const bal=potBal(kind), pl=D.plans.filter(p=>p.kind===kind&&p.ref===POT&&planActive(p,ym(today()))), mo=pl.reduce((a,p)=>a+(+p.amount||0),0);
+  if(!pl.length&&Math.abs(bal)<0.005&&!(D.plans.some(p=>p.kind===kind&&p.ref===POT))) return null;
+  const w=document.createElement('div');
+  w.innerHTML=`<div class="potv"><b class="${bal<0?'neg':''}">${money(bal)}</b><span class="note">${mo?'+ '+money(mo)+' chaque mois':'pas de versement mensuel en cours'}</span></div>
+    <p class="note" style="margin:6px 0 10px">Argent mis de côté pour ${kind==='Crypto'?'tes cryptos':'tes ETF et actions'}, pas encore réparti. Quand tu achètes, choisis « Payé avec : Ma réserve ».</p>
+    <div style="display:flex;gap:8px"><button class="btn" style="flex:1" data-pa="buy">Répartir / acheter</button><button class="more" style="flex:1;margin:0" data-pa="adj">Ajuster le solde</button></div>`;
+  const sec=section('💰 Réserve à répartir',w);
+  sec.querySelector('[data-pa="buy"]').onclick=()=>investSheet(kind);
+  sec.querySelector('[data-pa="adj"]').onclick=()=>potAdjust(kind);
+  return sec; }
+function potAdjust(kind){
+  openSheet({title:'Solde de la réserve '+(kind==='Crypto'?'crypto':'ETF'),type:kind,fields:(t,v)=>{ if(!v._l){ v.bal=String(Math.round(potBal(kind)*100)/100); v._l=true; } return [{k:'bal',label:'Montant actuellement dans la réserve',type:'money',req:true}]; },
+    save:(t,v)=>{ const d=r8(num(v.bal)-potBal(kind)); if(Math.abs(d)<0.005) return 'Rien à changer'; if(!Array.isArray(D.trades)) D.trades=[]; D.trades.push({kind,ref:POT,type:'Réserve',date:today(),amount:d,note:'Ajustement'}); save(); return 'Réserve : '+money(num(v.bal)); }}); }
 function cryDetailSheet(){
   const c=calc(), g=c.cryVal-c.cryCost, p=c.cryCost?(c.cryVal/c.cryCost-1)*100:null;
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.remove('tall');
@@ -1675,23 +1706,35 @@ function investSheet(kind){
   if(!Array.isArray(D.trades)) D.trades=[];
   const NEW=kind==='ETF'?'+ Autre ETF ou action…':kind==='Crypto'?'+ Autre crypto…':'+ Nouveau compte…';
   const nk=WNAME[kind], isMkt=kind==='ETF'||kind==='Crypto', L=()=>D[WLIST[kind]];
-  const names=()=>L().map(x=>x[nk]).concat([NEW]);
+  const potLbl=kind==='Crypto'?'💰 Réserve crypto (à répartir plus tard)':'💰 Réserve ETF & actions (à répartir plus tard)';
+  const hasPot=kind==='ETF'||kind==='Crypto';
+  const names=()=>(hasPot?[potLbl]:[]).concat(L().map(x=>x[nk])).concat([NEW]);
   const lab=kind==='ETF'?'ETF & actions':kind;
   openSheet({title:'Investir · '+lab,type:kind,types:null,
     fields:(t,v)=>{
-      if(!v.ref) v.ref=names()[0];
+      if(!v.ref) v.ref=names()[hasPot&&D.plans.some(p=>p.kind===kind&&p.ref===POT)&&v.mode!=='Mensualité'?(L().length?1:0):0];
+      const isPot=v.ref===potLbl, pb=hasPot?potBal(kind):0;
       const h=L().find(x=>x[nk]===v.ref), monthly=v.mode==='Mensualité';
       const cur=isMkt?(h?tradeCur(kind,v.ref):(kind==='ETF'?(v.currency||'CHF'):D.settings.currency)):D.settings.currency;
       if(v._pref!==v.ref){ v.price=h&&+h.price>0?Math.round(+h.price*100)/100:''; v._pref=v.ref; }
       return [
         {k:'ref',label:kind==='ETF'?'ETF ou action':kind==='Crypto'?'Crypto':'Compte',type:'select',options:names,rebuildOnChange:true},
         {k:'name',label:isMkt?'Nom':kind==='3e pilier'?'Banque ou assurance':'Nom du compte',ph:kind==='Crypto'?'Tape un nom (ex. Solana)':kind==='ETF'?'Tape un nom ou un symbole':'Ex. Compte épargne',req:true,...(isMkt?{suggest:kind==='Crypto'?suggestCrypto:suggestEtf}:{}),show:v=>v.ref===NEW},
-        {k:'amount',label:'Montant',type:'money',unit:monthly?D.settings.currency:cur,req:true},
+        {k:'amount',label:isPot?(monthly?'Montant versé chaque mois dans la réserve':'Montant ajouté à la réserve'):'Montant',type:'money',unit:monthly||isPot?D.settings.currency:cur,req:true},
         {k:'mode',label:'Type de versement',type:'seg',options:['Versement unique','Mensualité'],def:'Versement unique',rebuildOnChange:true},
-        ...(isMkt&&!monthly?[{k:'price',label:'Cours d\'achat',type:'money',unit:cur,req:true}]:[]),
+        ...(isMkt&&!monthly&&!isPot?[{k:'price',label:'Cours d\'achat',type:'money',unit:cur,req:true}]:[]),
+        ...(isMkt&&!monthly&&!isPot&&pb>0?[{k:'src',label:'Payé avec',type:'seg',options:['Ma réserve ('+money(pb)+')','Nouvel argent'],def:'Ma réserve ('+money(pb)+')'}]:[]),
         ...(monthly?periodFields(v):[{k:'date',label:'Date',type:'date',def:today()}])]; },
     save:(t,v)=>{
       let ref=v.ref; let per=null; if(v.mode==='Mensualité'){ per=periodVals(v); if(!per) return false; }
+      if(hasPot&&ref===potLbl){ const a=num(v.amount); if(!(a>0)){ toast('Indique le montant'); return false; }
+        if(v.mode==='Mensualité'){ let pl=D.plans.find(p=>p.kind===kind&&p.ref===POT);
+          if(pl){ // garde ce qui a déjà été versé : on ferme l'ancien plan et on en ouvre un nouveau
+            pl.until=lastDay(shiftMonth(ym(per.since),-1)); if(ym(pl.until)<ym(pl.since||pl.until)) D.plans.splice(D.plans.indexOf(pl),1);
+          }
+          D.plans.push({kind,ref:POT,amount:a,active:true,since:per.since,...(per.until?{until:per.until}:{})});
+          save(); return 'Réserve '+(kind==='Crypto'?'crypto':'ETF')+' : '+money(a)+' par mois'+(per.until?' jusqu\'à '+monthName(ym(per.until),true):''); }
+        D.trades.push({kind,ref:POT,type:'Réserve',date:v.date||today(),amount:a,note:''}); save(); return money(a)+' ajoutés à la réserve'; }
       if(ref===NEW){ const nm=String(v.name||'').trim(); if(!nm){ toast('Indique le nom'); return false; }
         let h=L().find(x=>norm(x[nk])===norm(nm));
         if(!h){ h=kind==='Crypto'?{name:nm,cgId:v.cgId||(CRYPTO_LIST.find(c=>norm(c[0])===norm(nm)||norm(c[1])===norm(nm))||[])[2]||nm.toLowerCase().replace(/\s+/g,'-'),qty:0,buyPrice:0,price:num(v.price)}
@@ -1706,7 +1749,9 @@ function investSheet(kind){
         msg='Mensualité de '+money(a)+' pour '+ref+(per.until?' jusqu\'à '+monthName(ym(per.until),true):'');
       } else {
         const rec={kind,ref,date,note:''};
-        if(isMkt){ const pr=num(v.price); if(!(pr>0)){ toast('Indique le cours d\'achat'); return false; } Object.assign(rec,{type:'Achat',price:pr,qty:r8(a/pr),amount:a}); }
+        if(isMkt){ const pr=num(v.price); if(!(pr>0)){ toast('Indique le cours d\'achat'); return false; } Object.assign(rec,{type:'Achat',price:pr,qty:r8(a/pr),amount:a});
+          if(v.src&&String(v.src).startsWith('Ma réserve')){ rec.fromPot=true; rec.potAmt=r8(toBase(a,tradeCur(kind,ref))); }
+          if(kind==='Crypto'&&+D.cryDeposited>0) D.cryDeposited=r8(+D.cryDeposited+a); }
         else Object.assign(rec,{type:'Versement',amount:a});
         D.trades.push(rec); applyTrade(rec,1); if(isMkt&&D.px) rebuildHistoryFromPrices();
         msg='Versement de '+amt(a,0)+' enregistré';
