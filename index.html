@@ -556,7 +556,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='62';
+const APP_VER='63';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -778,8 +778,14 @@ const PROFILES={
   alt:{label:'Autres cryptos',hist:'extrêmement variable, beaucoup ont perdu plus de 90 %',p:-20,m:3,f:25},
   p3sec:{label:'3a en titres',hist:'≈ 3-5 %/an selon la part d\'actions',p:1,m:3.5,f:5.5},
   p3acc:{label:'3a compte',hist:'taux bancaires 3a actuels ≈ 0,5-1 %',p:0.3,m:0.6,f:1},
-  p3ins:{label:'3a assurance',hist:'faible taux garanti + participation aux excédents',p:0.3,m:1,f:2}
+  p3ins:{label:'3a assurance',hist:'faible taux garanti + participation aux excédents',p:0.3,m:1,f:2},
+  chdiv:{label:'iShares Swiss Dividend ETF (actions suisses à dividendes)',hist:'≈ 6-7 %/an dividendes compris depuis 2014 ; actions suisses ≈ 7 %/an depuis 1990',p:1.5,m:4.5,f:7},
+  rfyield:{label:'Raiffeisen Futura II Systematic Invest Yield (≈ 25 % d\'actions)',hist:'fonds de prévoyance prudent, surtout obligations',p:0,m:2,f:3.5},
+  rfbal:{label:'Raiffeisen Futura II Systematic Invest Balanced (≈ 45 % d\'actions)',hist:'fonds de prévoyance équilibré',p:0.5,m:3,f:4.5},
+  rfgrowth:{label:'Raiffeisen Futura II Systematic Invest Growth (≈ 65 % d\'actions)',hist:'fonds de prévoyance dynamique',p:1,m:4,f:6},
+  rfeq:{label:'Raiffeisen Futura II Systematic Invest Equity (≈ 95 % d\'actions)',hist:'fonds de prévoyance 100 % actions, plus volatil',p:1.5,m:5,f:7.5}
 };
+const P3_FUNDS=[['','Automatique (selon le type)'],['p3acc','Compte 3a (intérêt)'],['p3ins','Assurance (taux garanti)'],['chdiv','iShares Swiss Dividend ETF (CH)'],['rfyield','Raiffeisen Futura II Systematic Invest Yield'],['rfbal','Raiffeisen Futura II Systematic Invest Balanced'],['rfgrowth','Raiffeisen Futura II Systematic Invest Growth'],['rfeq','Raiffeisen Futura II Systematic Invest Equity'],['ch','Autre fonds actions suisses'],['world','Autre fonds actions monde'],['p3sec','Autre 3a en titres (mixte)']];
 const SCEN={p:'Prudent',m:'Médian',f:'Favorable'};
 function profileOf(kind,r){
   if(r.profile&&PROFILES[r.profile]) return r.profile;
@@ -2353,11 +2359,11 @@ function wealthSheet(kind,idx,opt={}){
   const favMode=opt.fav||(editing&&(kind==='Crypto'||kind==='ETF')&&!(+D[WLIST[kind]][idx].qty>0));
   openSheet({title:opt.fav?(kind==='Crypto'?'Suivre une crypto':'Suivre un ETF'):favMode?'J\'en ai acheté ?':editing?'Modifier':'Ajouter un placement',type:def,types:(editing||opt.fav)?null:WTYPES,
     fields:(t,v)=>{
-      if(editing&&!v._loaded){ const r=D[WLIST[t]][idx]; Object.assign(v,r); v._loaded=true; if(favMode){ if(!(+v.qty>0)) v.qty=''; if(!(+v.buyPrice>0)) v.buyPrice=''; } const pl=D.plans.find(p=>p.kind===t&&p.ref===r[WNAME[t]]); if(pl) v.monthly=pl.amount; }
+      if(editing&&!v._loaded){ const r=D[WLIST[t]][idx]; Object.assign(v,r); if(t==='3e pilier') v.fundL=(P3_FUNDS.find(x=>x[0]===(r.profile||''))||P3_FUNDS[0])[1]; v._loaded=true; if(favMode){ if(!(+v.qty>0)) v.qty=''; if(!(+v.buyPrice>0)) v.buyPrice=''; } const pl=D.plans.find(p=>p.kind===t&&p.ref===r[WNAME[t]]); if(pl) v.monthly=pl.amount; }
       return ({
       'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'Tape un nom ou un symbole (ex. S&P 500, CSPX)',req:true,suggest:suggestEtf},{k:'qty',label:'Nombre de parts',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
       'Crypto':[{k:'name',label:'Nom',ph:'Tape un nom (ex. Sol, Bitcoin)',req:true,suggest:suggestCrypto,hint:v=>v.cgId?'Reliée au cours CoinGecko : '+v.cgId:''},{k:'qty',label:'Quantité',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'buyPrice',label:'Prix d\'achat moyen',type:'money',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',opt:true,ph:'automatique avec la clé API'},monthly],
-      '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},monthly],
+      '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},{k:'fundL',label:'Placé dans (fonds ou ETF, pour l\'onglet Avenir)',type:'select',options:()=>P3_FUNDS.map(x=>x[1])},monthly],
       'Épargne':[{k:'name',label:'Nom du compte',ph:'Compte épargne…',req:true},{k:'bank',label:'Banque',opt:true},{k:'balance',label:'Solde',type:'money',req:true},{k:'rate',label:'Taux d\'intérêt (%)',type:'number',opt:true},monthly],
       'Bien':[{k:'name',label:'Nom',ph:'Voiture, appartement…',req:true},{k:'category',label:'Catégorie',opt:true},{k:'value',label:'Valeur estimée',type:'money',req:true}],
       'Dette':[{k:'name',label:'Nom',ph:'Leasing, prêt…',req:true},{k:'value',label:'Montant restant',type:'money',req:true}]
@@ -2368,7 +2374,7 @@ function wealthSheet(kind,idx,opt={}){
       const rec={
         'ETF':()=>({name:v.name,isin:v.isin||'',symbol:v.symbol||'',exchange:v.exchange||'',currency:v.currency||'CHF',holder:v.holder||'App bancaire',qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
         'Crypto':()=>({name:v.name,cgId:v.cgId||(CRYPTO_LIST.find(c=>norm(c[0])===norm(v.name)||norm(c[1])===norm(v.name))||[])[2]||CRYPTO_IDS[String(v.name).toLowerCase().trim()]||String(v.name).toLowerCase().trim().replace(/\s+/g,'-'),qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
-        '3e pilier':()=>({provider:v.provider,type:v.type||'3a banque',balance:num(v.balance),ytd:num(v.ytd)}),
+        '3e pilier':()=>{ const old=editing?D.pillar3[idx]:{}; const pf=(P3_FUNDS.find(x=>x[1]===v.fundL)||P3_FUNDS[0])[0]; const o={...old,provider:v.provider,type:v.type||'3a banque',balance:num(v.balance),ytd:num(v.ytd)}; if(pf) o.profile=pf; else delete o.profile; return o; },
         'Épargne':()=>({name:v.name,bank:v.bank||'',balance:num(v.balance),rate:num(v.rate)}),
         'Bien':()=>({name:v.name,category:v.category||'',value:num(v.value)}),
         'Dette':()=>({name:v.name,value:num(v.value)})}[t]();
