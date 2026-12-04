@@ -555,7 +555,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='58';
+const APP_VER='59';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
@@ -1415,7 +1415,7 @@ function incomeSheet(idx){ const r=D.income[idx];
     del:()=>{ if(D.income[idx]!==r) return; D.income.splice(idx,1); save(); render(); toast('Revenu supprimé'); },
     save:(t,v)=>{ D.income[idx]={label:v.label,amount:num(v.amount)}; save(); return 'Revenu modifié'; }}); }
 function incomeTxSheet(idx){ const r=D.incomeTx[idx];
-  openSheet({title:'Modifier le revenu',type:'Revenu',fields:(t,v)=>{ if(!v._l){ Object.assign(v,r); v._l=true; } if(!v.monthL){ const o=monthOpts().find(x=>x[0]===incMk(r)); v.monthL=o?o[1]:monthOpts()[1][1]; } return [{k:'category',label:'Catégorie',type:'select',options:()=>incCatList()},{k:'amount',label:'Montant',type:'money',req:true},{k:'monthL',label:'Mois concerné',type:'select',options:()=>monthOpts().map(x=>x[1])}]; },
+  openSheet({title:'Modifier le revenu',type:'Revenu',fields:(t,v)=>{ if(!v._l){ Object.assign(v,r); v._l=true; } if(!v.monthL){ const o=monthOpts().find(x=>x[0]===incMk(r)); v.monthL=o?o[1]:monthOpts()[1][1]; } return [{k:'category',label:'Catégorie',type:'select',options:()=>incCatList()},{k:'amount',label:'Montant',type:'money',req:true},{k:'monthL',label:'Pour le budget de quel mois ?',type:'select',options:()=>monthOpts().map(x=>x[1])}]; },
     del:()=>{ if(D.incomeTx[idx]!==r) return; D.incomeTx.splice(idx,1); save(); render(); toast('Revenu supprimé'); },
     save:(t,v)=>{ const mk=(monthOpts().find(x=>x[1]===v.monthL)||[incMk(r)])[0]; D.incomeTx[idx]={date:r.date||today(),month:mk,category:v.category,amount:num(v.amount)}; save(); return 'Revenu modifié'; }}); }
 function fixedSheet(idx){ const r=D.expenses[idx];
@@ -1770,7 +1770,7 @@ function budgetSheet(type,idx,pre){
         ...(t!=='Revenu'&&(pre||editing)?[{k:'shop',label:'Magasin ou description',ph:'Ex. Lidl',opt:true}]:[]),
         ...(t!=='Revenu'&&v.category==='Impôts'&&!editing?[{k:'taxk',label:'Quel impôt ?',type:'seg',options:['État','Fédéral'],def:'État'}]:[]),
         ...(editing?[]:[{k:'monthly',label:'Mensualité',type:'seg',options:['Une fois','Chaque mois'],def:'Une fois',rebuildOnChange:true}]),
-        ...(t==='Revenu'&&!editing&&v.monthly!=='Chaque mois'?[{k:'month',label:'Mois concerné (ex. salaire de quel mois ?)',type:'select',options:()=>monthOpts().map(x=>x[1]),def:monthOpts()[1][1]}]
+        ...(t==='Revenu'&&!editing&&v.monthly!=='Chaque mois'?[{k:'month',label:'Pour le budget de quel mois ? (un salaire reçu le 25 sert au mois suivant)',type:'select',options:()=>monthOpts().map(x=>x[1]),def:monthOpts()[/salaire/i.test(v.category||'Salaire')?0:1][1]}]
           :t!=='Revenu'&&v.monthly==='Chaque mois'&&v.category!=='Impôts'?periodFields(v)
           :[{k:'date',label:v.monthly==='Chaque mois'?'À partir du':'Date',type:'date',def:today()}])]; },
     del:editing?()=>{ if(!D.tx[idx]) return; D.tx.splice(idx,1); save(); render(); toast('Dépense supprimée'); }:null,
