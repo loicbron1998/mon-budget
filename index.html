@@ -398,7 +398,7 @@ html,body{overscroll-behavior-y:contain}
 .fps{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--chip);color:var(--accent);font-weight:700;font-size:18px;flex:none}.fpo.on .fps{color:#f5b400;background:color-mix(in srgb,#f5b400 16%,transparent)}
 .cndesc p{margin:0 0 8px;line-height:1.5;font-size:14.5px}
 .chart{position:relative}
-.hspark{height:64px;margin:10px -4px 4px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
+.hspark{height:64px;margin:10px -4px 4px}.wdisc{display:flex;gap:10px;align-items:flex-start;text-align:left;background:color-mix(in srgb,#f59e0b 14%,var(--card));border:2px solid #f59e0b;border-radius:16px;padding:12px;margin:12px 0 16px;font-size:13.5px;line-height:1.45}.wdisc .dmt{flex:none;font-weight:900;font-size:12px;letter-spacing:.08em;color:#fff;background:var(--warn);padding:6px 9px;border-radius:10px}.scanb{width:100%;margin:0 0 12px}.ocrw{padding:10px 0 20px}.ocrbar{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin:10px 0}.ocrbar div{height:100%;width:3%;background:var(--c1);transition:width .3s}.hero .hper{margin-top:8px}
 .invrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
 .inv{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:18px;padding:10px 6px 11px;display:flex;flex-direction:column;align-items:center;gap:3px;box-shadow:var(--shadow);min-width:0;transition:transform .2s var(--ease)}
 .inv:active{transform:scale(.96)}
@@ -430,10 +430,11 @@ html,body{overscroll-behavior-y:contain}
 <div id="welcome" class="hidden"><div class="wbox">
   <div class="wlogo"></div>
   <h1>Mon Budget</h1>
-  <p>Ton budget et ton patrimoine, simplement.<br>Pour commencer, tu n'as encore rien saisi.</p>
-  <button class="btn wbig" id="wStart">Commencer avec mes chiffres</button>
+  <div class="wdisc"><span class="dmt">DÉMO</span><div><b>Application de démonstration</b><br>Cette page est une application personnelle publiée à titre d'exemple. Les chiffres de la démo sont inventés et n'appartiennent à personne. Rien de ce que tu saisis n'est envoyé : tout reste dans ce navigateur.</div></div>
+  <button class="btn wbig" id="wDemo">Voir la démo</button>
+  <p class="note" style="margin:14px 0 6px">Tu veux l'utiliser pour toi ?</p>
+  <button class="btn ghost wbig" id="wStart">Commencer avec mes chiffres</button>
   <label class="btn ghost wbig">Importer une sauvegarde<input type="file" id="wImp" accept=".json" hidden></label>
-  <button class="link" id="wDemo">Voir une démo (exemple avec des chiffres inventés)</button>
   <p class="note">Tes chiffres restent uniquement sur ton appareil. Aucun identifiant bancaire.</p>
 </div></div>
 <div id="lock" class="hidden">
@@ -555,7 +556,7 @@ function merge(base,d){
   if(!Array.isArray(base.trades)) base.trades=[];
   if(!Array.isArray(base.incomeTx)) base.incomeTx=[];
   return base; }
-const APP_VER='59';
+const APP_VER='60';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
 function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
