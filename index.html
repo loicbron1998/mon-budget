@@ -689,19 +689,35 @@ function demoTx(){ // journal d'exemple sur 14 mois, effaçable dans Réglages
 const ym=d=>d.slice(0,7);
 function monthTotals(mk,opt={}){ // total d'un mois "YYYY-MM" par catégorie
   const by={}; const add=(c,v)=>{ c=c||'Autre'; if(opt.cat&&c!==opt.cat) return; by[c]=(by[c]||0)+v; };
-  D.tx.forEach(t=>{ if(ym(t.date||'')===mk) add(t.category,+t.amount||0); });
-  D.extra.forEach(t=>{ if(ym(t.date||'')===mk) add(t.category,+t.amount||0); });
+  D.tx.forEach(t=>{ if(perMk(t.date||'')===mk) add(t.category,+t.amount||0); });
+  D.extra.forEach(t=>{ if(perMk(t.date||'')===mk) add(t.category,+t.amount||0); });
   if(!opt.variableOnly){ D.expenses.forEach(e=>{ if(expActive(e,mk)) add(e.category,e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)); });
     const t=taxYear(+mk.slice(0,4)); if(t&&t.due) add('Impôts',(+t.due||0)/12); }
   return by; }
-function incMk(r){ return r.month||ym(r.date||''); }
+/* Périodes de salaire : chaque jour de paie ouvre une période jusqu'à la veille du suivant ;
+   elle compte pour le mois où elle passe le plus de jours. « report » : période sans salaire qui reprend le solde d'avant. */
+function addDays(d,n){ const t=new Date(d+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()+n); return t.toISOString().slice(0,10); }
+function majMonth(a,b){ const cnt={}; let d=a, n=0; while(d<=b&&n<80){ cnt[ym(d)]=(cnt[ym(d)]||0)+1; d=addDays(d,1); n++; } return Object.entries(cnt).sort((x,y)=>y[1]-x[1]||y[0].localeCompare(x[0]))[0][0]; }
+let _perKey=null, _perCache=[];
+function periods(){ const S=(D.settings.periods||[]).filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(p.start||'')).slice().sort((a,b)=>a.start.localeCompare(b.start));
+  const k=JSON.stringify(S); if(k===_perKey) return _perCache; _perKey=k;
+  _perCache=S.map((p,i)=>{ const end=S[i+1]?addDays(S[i+1].start,-1):addDays(p.start,30); return {start:p.start,carry:!!p.carry,end,mk:majMonth(p.start,end)}; }); return _perCache; }
+function perMk(d){ if(!d) return ''; const P=periods(); if(!P.length||d<P[0].start||d>P[P.length-1].end) return ym(d); for(let i=P.length-1;i>=0;i--) if(d>=P[i].start) return P[i].mk; return ym(d); }
+function curMk(){ return perMk(today()); }
+function incMk(r){ return r.month||perMk(r.date||''); }
 function payDayOf(){ const d=Math.round(+D.settings.payDay||25); return Math.min(28,Math.max(1,d)); }
-function payDateFor(mk){ return shiftMonth(mk,-1)+'-'+String(payDayOf()).padStart(2,'0'); } // budget de mk ← payé le jour de paie du mois d'avant
+function payDateFor(mk){ const pp=periods().find(x=>x.mk===mk&&!x.carry); if(pp) return pp.start; return shiftMonth(mk,-1)+'-'+String(payDayOf()).padStart(2,'0'); } // budget de mk ← payé le jour de paie du mois d'avant
 function incPending(r){ return !!(r.date&&r.date>today()); }
-function monthIncome(mk){ const items=[];
+function monthIncomeBase(mk){ const items=[];
   D.income.forEach(r=>{ if(!r.since||ym(r.since)<=mk) items.push({l:r.label,v:+r.amount||0,rec:true}); });
   (D.incomeTx||[]).forEach((r,i)=>{ if(incMk(r)===mk) items.push({l:r.category,v:+r.amount||0,i,pend:incPending(r),date:r.date}); });
   return {items,total:items.reduce((a,x)=>a+x.v,0)}; }
+function monthInv(mk){ const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
+  return D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>perMk(t.date||'')===mk&&!t.fromPot&&['Achat','Versement','Réserve'].includes(t.type)&&!(t.type==='Réserve'&&t.note==='Ajustement')).reduce((a,t)=>a+tb(t),0); }
+function carryIn(mk){ const P=periods(), i=P.findIndex(p=>p.mk===mk&&p.carry); if(i<1||today()<P[i].start||P[i-1].mk===mk) return null; return P[i-1].mk; }
+function monthSolde(mk,depth=0){ if(depth>24) return 0; const f=carryIn(mk); return monthIncomeBase(mk).total+(f?monthSolde(f,depth+1):0)-sumObj(monthTotals(mk))-monthInv(mk); }
+function carryOut(mk){ const P=periods(), i=P.findIndex((p,j)=>p.carry&&j>0&&P[j-1].mk===mk&&p.mk!==mk); if(i<0||today()<P[i].start) return 0; return monthSolde(mk); }
+function monthIncome(mk){ const r=monthIncomeBase(mk), f=carryIn(mk); if(f){ const v=monthSolde(f); r.items.push({l:'Report de '+monthName(f,true),v,carry:true}); r.total+=v; } return r; }
 function monthOpts(){ const cm=ym(today()), out=[]; for(let i=1;i>=-12;i--){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
 function yieldOf(h){ const b=+h.balance||0, d=h.deposited==null?b:+h.deposited||0, g=b-d; return {dep:d,g,p:d>0?g/d*100:null}; }
 function monthList(a,b){ const cm=ym(today()), out=[]; for(let i=a;i<=b;i++){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
@@ -744,7 +760,7 @@ function calc(){
   const income=D.income.reduce((a,r)=>a+(+r.amount||0),0);
   const yr=new Date().getFullYear();
   const tax=taxYear(yr), taxDue=tax?+tax.due||0:0, taxPaid=tax?tax.payments.reduce((a,p)=>a+(+p.amount||0),0):0;
-  const cm=today().slice(0,7), varAvg=[1,2,3].reduce((a,k)=>a+D.tx.filter(t=>ym(t.date||'')===shiftMonth(cm,-k)).reduce((x,t)=>x+(+t.amount||0),0),0)/3;
+  const cm=curMk(), varAvg=[1,2,3].reduce((a,k)=>a+D.tx.filter(t=>perMk(t.date||'')===shiftMonth(cm,-k)).reduce((x,t)=>x+(+t.amount||0),0),0)/3;
   const monthlyExp=D.expenses.filter(r=>expActive(r,cm)).reduce((a,r)=>a+(r.freq==='annuel'?(+r.amount||0)/12:(+r.amount||0)),0)+taxDue/12+varAvg;
   const plansBy={}; D.plans.filter(p=>planActive(p,ym(today()))).forEach(p=>plansBy[p.kind]=(plansBy[p.kind]||0)+(+p.amount||0));
   const plansTotal=Object.values(plansBy).reduce((a,b)=>a+b,0);
@@ -961,10 +977,10 @@ function viewHome(m,c){
   viewHomeTotal(m,c);
 }
 function homeMonth(m,c){
-  const cm=ym(today()); const mk=homeMk||cm;
+  const cm=curMk(); const mk=homeMk||cm;
   const inc=monthIncome(mk), exBy=monthTotals(mk), exp=sumObj(exBy);
   const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
-  const trs=(D.trades||[]).filter(t=>ym(t.date||'')===mk&&['Achat','Versement'].includes(t.type)), inv=trs.reduce((a,t)=>a+tb(t),0);
+  const trs=(D.trades||[]).filter(t=>perMk(t.date||'')===mk&&['Achat','Versement'].includes(t.type)), inv=trs.reduce((a,t)=>a+tb(t),0);
   const rest=inc.total-exp-inv; const L=monthName(mk,true);
   m.insertAdjacentHTML('beforeend',`<div class="mnav"><button aria-label="Mois précédent" id="hmP">‹</button><b>${L.charAt(0).toUpperCase()+L.slice(1)}</b><button aria-label="Mois suivant" id="hmN" ${mk>=cm?'disabled':''}>›</button></div>
     <div class="hero"><div class="hl">${rest>=0?'Reste ce mois':'Dépassement ce mois'}</div><div class="hv">${money(Math.abs(rest))}</div>
@@ -1026,12 +1042,12 @@ function viewHomeTotal(m,c){
     setTimeout(()=>chart(cv,{type:'doughnut',data:{labels:items.map(x=>x.label),datasets:[{data:items.map(x=>Math.round(x.v)),backgroundColor:items.map(x=>x.col),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+fmt(x.raw/invTot*100,1)+' %'}}}}}),0); }
   else m.appendChild(section('Répartition du patrimoine','<p class="note" style="margin:0">Ajoute tes comptes et placements dans Patrimoine pour voir la répartition.</p>'));
   // 3b. Dépenses du mois choisi : 6 rubriques les plus chères + répartition + solde
-  { const cm=ym(today()); const mk=homeMk||cm; const L=monthName(mk,true);
+  { const cm=curMk(); const mk=homeMk||cm; const L=monthName(mk,true);
     const MI=monthIncome(mk), inc=MI.total, incPend=MI.items.filter(x=>x.pend).reduce((a,x)=>a+x.v,0), exBy=monthTotals(mk), exp=sumObj(exBy);
     // ce qui part dans le patrimoine ce mois : versements mensuels actifs + versements/achats uniques du mois
     const tb=t=>t.kind==='ETF'?toBase(+t.amount||0,tradeCur(t.kind,t.ref)):(+t.amount||0);
-    const invM=D.plans.filter(p=>planActive(p,mk)).reduce((a,p)=>a+(+p.amount||0),0)+(D.trades||[]).filter(t=>ym(t.date||'')===mk&&!t.fromPot&&['Achat','Versement','Réserve'].includes(t.type)&&!(t.type==='Réserve'&&t.note==='Ajustement')).reduce((a,t)=>a+tb(t),0);
-    const solde=inc-exp-invM;
+    const invM=monthInv(mk), co=carryOut(mk);
+    const solde=inc-exp-invM-co;
     const EC=['#f43f5e','#06b6d4','#f59e0b','#8b5cf6','#3b82f6','#ec4899'];
     const all=Object.entries(exBy).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
     m.insertAdjacentHTML('beforeend',`<div class="mnav hmnav"><button aria-label="Mois précédent" id="hmP">‹</button><b>${L.charAt(0).toUpperCase()+L.slice(1)}</b><button aria-label="Mois suivant" id="hmN" ${mk>=cm?'disabled':''}>›</button></div>`);
@@ -1044,8 +1060,9 @@ function viewHomeTotal(m,c){
     let parts=all.map(([l,v],i)=>({l,v,col:EC[i%6]}));
     if(parts.length>6){ const rest=parts.slice(6).reduce((a,x)=>a+x.v,0); parts=parts.slice(0,6).concat([{l:'Autres',v:rest,col:'#94a3b8'}]); }
     if(invM>0) parts.push({l:'Patrimoine',v:invM,col:css('--c2')});
+    if(co>0) parts.push({l:'Reporté sur '+monthName(shiftMonth(mk,1),true),v:co,col:css('--c6')});
     if(solde>0) parts.push({l:'Solde',v:solde,col:css('--border')});
-    const base=Math.max(inc,exp+invM)||1;
+    const base=Math.max(inc,exp+invM+Math.max(0,co))||1;
     const w2=document.createElement('div');
     if(parts.length){ const rw=document.createElement('div'); rw.className='repw';
       const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.height='140px'; bx2.style.width='140px'; bx2.style.flex='none';
@@ -1055,7 +1072,7 @@ function viewHomeTotal(m,c){
       rw.append(bx2,lg2); w2.appendChild(rw);
       setTimeout(()=>chart(cv2,{type:'doughnut',data:{labels:parts.map(x=>x.l),datasets:[{data:parts.map(x=>Math.round(x.v)),backgroundColor:parts.map(x=>x.col),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+money(x.raw)}}}}}),0); }
     else w2.insertAdjacentHTML('beforeend','<p class="note" style="margin:0">Aucune dépense pour ce mois.</p>');
-    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois${incPend?` <small class="note">(dont ${money(incPend)} à recevoir)</small>`:''}</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}`);
+    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois${incPend?` <small class="note">(dont ${money(incPend)} à recevoir)</small>`:''}</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}${co?`<div class="kv"><span>Reporté sur ${monthName(shiftMonth(mk,1),true)}</span><b>${money(co)}</b></div>`:''}`);
     const sec=section('Répartition des dépenses',w2,{right:'<span class="chev">›</span>'}); sec.setAttribute('role','button'); sec.style.cursor='pointer';
     sec.onclick=()=>{ setBSub('dash'); goto('budget'); setTimeout(()=>{ const h=[...document.querySelectorAll('#main h2,#main h3')].find(x=>x.textContent.trim()==='Revenus et dépenses'); if(h) h.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
     m.appendChild(sec); }
@@ -1287,7 +1304,7 @@ function wAssets(m,c){
 }
 
 /* ============ Budget ============ */
-let budgetSub='dash', expCat=''; try{ budgetSub=localStorage.getItem(KEY+'.bsub')||'dash'; expCat=localStorage.getItem(KEY+'.ecat')||''; }catch(e){} if(!['dash','inc','exp'].includes(budgetSub)) budgetSub='dash';
+let bdMk=null, bdCat=''; let budgetSub='dash', expCat=''; try{ budgetSub=localStorage.getItem(KEY+'.bsub')||'dash'; expCat=localStorage.getItem(KEY+'.ecat')||''; }catch(e){} if(!['dash','inc','exp'].includes(budgetSub)) budgetSub='dash';
 function setBSub(k){ budgetSub=k; try{localStorage.setItem(KEY+'.bsub',k)}catch(e){} }
 function setECat(k){ expCat=k; try{localStorage.setItem(KEY+'.ecat',k)}catch(e){} }
 function viewBudget(m,c){
@@ -1301,26 +1318,60 @@ function expCats(c){ // moyenne mensuelle par catégorie (charges fixes + impôt
   const cat={}; const add=(k,v)=>{ if(v>0) cat[k]=(cat[k]||0)+v; };
   D.expenses.forEach(r=>add(r.category||'Autre',r.freq==='annuel'?(+r.amount||0)/12:(+r.amount||0)));
   if(c.taxDue) add('Impôts',c.taxDue/12);
-  const cm=ym(today()); [1,2,3].forEach(k=>D.tx.filter(t=>ym(t.date||'')===shiftMonth(cm,-k)).forEach(t=>add(t.category||'Autre',(+t.amount||0)/3)));
+  const cm=curMk(); [1,2,3].forEach(k=>D.tx.filter(t=>perMk(t.date||'')===shiftMonth(cm,-k)).forEach(t=>add(t.category||'Autre',(+t.amount||0)/3)));
   D.extra.filter(r=>(r.date||'').startsWith(cm.slice(0,4))).forEach(r=>add(r.category||'Autre',(+r.amount||0)/12));
   return Object.entries(cat).sort((a,b)=>b[1]-a[1]); }
 function budgetDash(m,c){
   m.insertAdjacentHTML('beforeend',`<div class="hero alt"><div class="hl">${c.free>=0?'Reste libre chaque mois':'Il te manque chaque mois'}</div><div class="hv">${money(Math.abs(c.free))}</div>
     <div class="hs">Revenus ${money(c.income)} · dépenses ${money(c.monthlyExp+c.extraYear/12)} · placements ${money(c.plansTotal)}</div>
     <div class="stack"><div style="width:${Math.min(100,c.monthlyExp/(c.income||1)*100)}%;background:#ffffffcc"></div><div style="width:${Math.min(100,c.extraYear/12/(c.income||1)*100)}%;background:#ffffff99"></div><div style="width:${Math.min(100,c.plansTotal/(c.income||1)*100)}%;background:#ffffff55"></div></div></div>`);
-  // revenus vs dépenses, 12 derniers mois
-  const cm=ym(today()); const ms=[]; for(let i=11;i>=0;i--) ms.push(shiftMonth(cm,-i));
-  const ex=ms.map(mk=>Math.round(sumObj(monthTotals(mk)))); const f0=ms.findIndex((mk,i)=>D.tx.some(t=>ym(t.date||'')===mk)||D.extra.some(t=>ym(t.date||'')===mk));
-  const ms2=f0>0?ms.slice(f0):ms, ex2=f0>0?ex.slice(f0):ex;
-  const [bx,cv]=chartBox(); bx.style.height='190px';
-  const w=document.createElement('div'); w.appendChild(bx);
-  const comp=ex2.slice(0,-1).filter(v=>v>0); const avg=comp.length?comp.reduce((a,b)=>a+b,0)/comp.length:0;
-  w.insertAdjacentHTML('beforeend',`<div class="kv"><span>Dépenses moyennes / mois</span><b>${money(avg)}</b></div><div class="kv"><span>Revenus / mois</span><b>${money(c.income)}</b></div>`);
+  // Revenus et dépenses : mois au choix, évolution d'une catégorie, répartition du total en %
+  const cur=curMk(); if(!bdMk||bdMk>cur) bdMk=cur; const mk=bdMk;
+  let st=shiftMonth(cur,-11); if(mk<st) st=mk; const ms=[]; for(let k=st;k<=cur&&ms.length<60;k=shiftMonth(k,1)) ms.push(k);
+  let f0=ms.findIndex(k=>D.tx.some(t=>perMk(t.date||'')===k)||D.extra.some(t=>perMk(t.date||'')===k)); if(f0<0) f0=ms.length-1; f0=Math.min(f0,ms.indexOf(mk));
+  const M=ms.slice(f0), TOT=M.map(k=>monthTotals(k)), EX=TOT.map(o=>Math.round(sumObj(o))), IN=M.map(k=>Math.round(monthIncome(k).total)), si=M.indexOf(mk);
+  const catSum={}; TOT.forEach(o=>Object.entries(o).forEach(([k,v])=>{ if(v>0) catSum[k]=(catSum[k]||0)+v; }));
+  const allCats=Object.keys(catSum).sort((a,b)=>catSum[b]-catSum[a]); if(bdCat&&!allCats.includes(bdCat)) bdCat='';
+  const PC=CAT_COLORS(), colOf=k=>{ const i=allCats.indexOf(k); return i>=0&&i<8?PC[i]:`hsl(${(i*53+20)%360} 55% 55%)`; };
+  const cap=x=>x.charAt(0).toUpperCase()+x.slice(1), L=cap(monthName(mk,true));
+  const w=document.createElement('div');
+  w.insertAdjacentHTML('beforeend',`<div class="mnav"><button aria-label="Mois précédent" class="bdP">‹</button><b>${L}</b><button aria-label="Mois suivant" class="bdN" ${mk>=cur?'disabled':''}>›</button></div>`);
+  w.querySelector('.bdP').onclick=()=>{ bdMk=shiftMonth(mk,-1); render(); }; w.querySelector('.bdN').onclick=()=>{ if(mk<cur){ bdMk=shiftMonth(mk,1); render(); } };
+  const ch=document.createElement('div'); ch.className='chips'; ch.style.cssText='margin:0 0 10px;padding:2px 0';
+  ['',...allCats].forEach(k=>{ const b=document.createElement('button'); b.textContent=k||'Toutes'; b.style.setProperty('--tc',k?colOf(k):'var(--accent)'); if(k===bdCat) b.className='on'; b.onclick=()=>{ bdCat=k; render(); }; ch.appendChild(b); });
+  w.appendChild(ch); setTimeout(()=>{ const on=ch.querySelector('.on'); if(on) ch.scrollLeft=Math.max(0,on.offsetLeft-ch.offsetLeft-40); },0);
+  const [bx,cv]=chartBox(); bx.style.height='190px'; w.appendChild(bx);
+  const exp=EX[si]||0, inc=IN[si]||0, inv=monthInv(mk), co=carryOut(mk), solde=inc-exp-inv-co;
+  if(bdCat){ const V=TOT.map(o=>Math.round(o[bdCat]||0)), done=V.slice(0,-1), avg=done.length?done.reduce((a,b)=>a+b,0)/done.length:V[0]||0, v=V[si]||0;
+    w.insertAdjacentHTML('beforeend',`<p class="note" style="margin:4px 0 6px">Trait plein : ${esc(bdCat)} chaque mois · pointillés : moyenne des mois terminés. Touche un point pour changer de mois.</p>
+      <div class="kv"><span>${esc(bdCat)} en ${esc(monthName(mk,true))}</span><b>${money(v)}</b></div><div class="kv"><span>Part des dépenses du mois</span><b>${exp?fmt(v/exp*100,1):'0'} %</b></div><div class="kv"><span>Moyenne / mois</span><b>${money(avg)}</b></div>`);
+    const col=colOf(bdCat);
+    setTimeout(()=>chart(cv,{type:'line',data:{labels:M.map(k=>monthName(k)),datasets:[
+        {label:bdCat,data:V,borderColor:col,backgroundColor:col+'22',fill:true,tension:.3,borderWidth:2,pointRadius:V.map((_,i)=>i===si?6:3),pointBackgroundColor:V.map((_,i)=>i===si?col:css('--card')),pointBorderColor:col},
+        {label:'Moyenne',data:M.map(()=>Math.round(avg)),borderColor:col,borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false}]},
+      options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ bdMk=M[el[0].index]; render(); } },plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v,0)}}}}}),0); }
+  else { const comp=EX.slice(0,-1).filter(v=>v>0), avg=comp.length?comp.reduce((a,b)=>a+b,0)/comp.length:0;
+    w.insertAdjacentHTML('beforeend',`<p class="note" style="margin:4px 0 6px">Barres : dépenses · trait : revenus. Touche une barre pour voir ce mois.</p>
+      <div class="kv"><span>Revenus</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses</span><b>${money(exp)}</b></div>${inv?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(inv)}</b></div>`:''}${co?`<div class="kv"><span>Reporté sur ${esc(monthName(shiftMonth(mk,1),true))}</span><b>${money(co)}</b></div>`:''}
+      <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>${comp.length?`<div class="kv"><span>Dépenses moyennes / mois</span><b>${money(avg)}</b></div>`:''}`);
+    const red=css('--c5');
+    setTimeout(()=>chart(cv,{type:'bar',data:{labels:M.map(k=>monthName(k)),datasets:[
+        {type:'line',label:'Revenus',data:IN,borderColor:css('--c2'),borderWidth:2,pointRadius:IN.map((_,i)=>i===si?4:0),pointBackgroundColor:css('--c2'),tension:.25,fill:false},
+        {label:'Dépenses',data:EX,backgroundColor:EX.map((_,i)=>i===si?red:red+'55'),borderRadius:6,maxBarThickness:22}]},
+      options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ bdMk=M[el[0].index]; render(); } },plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v%1000?1:0)+'k'}}}}}),0); }
+  // Répartition du total des dépenses du mois choisi
+  const parts=Object.entries(TOT[si]||{}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  if(parts.length){ w.insertAdjacentHTML('beforeend',`<h3 class="sub">Total des dépenses de ${esc(monthName(mk,true))}</h3>`);
+    const rw=document.createElement('div'); rw.className='repw';
+    const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.height='140px'; bx2.style.width='140px'; bx2.style.flex='none';
+    bx2.insertAdjacentHTML('beforeend',`<div class="dc"><div class="dcv" style="font-size:16px">${moneyK(exp)}</div><div class="dcl">dépensé</div></div>`);
+    const lg=document.createElement('div'); lg.className='legend sm';
+    lg.innerHTML=parts.map(([k,v])=>`<div class="li" data-bc="${esc(k)}" role="button" style="cursor:pointer${bdCat&&bdCat!==k?';opacity:.45':''}"><span class="dot" style="background:${colOf(k)}"></span><span class="ln">${esc(k)}</span><span class="lp"><b>${fmt(v/(exp||1)*100,0)} %</b></span></div>`).join('');
+    lg.querySelectorAll('[data-bc]').forEach(el=>el.onclick=()=>{ bdCat=bdCat===el.dataset.bc?'':el.dataset.bc; render(); });
+    rw.append(bx2,lg); w.appendChild(rw);
+    setTimeout(()=>chart(cv2,{type:'doughnut',data:{labels:parts.map(x=>x[0]),datasets:[{data:parts.map(x=>Math.round(x[1])),backgroundColor:parts.map(x=>colOf(x[0])+(bdCat&&bdCat!==x[0]?'55':'')),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},
+      options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+money(x.raw)+' ('+fmt(x.raw/(exp||1)*100,1)+' %)'}}}}}),0); }
   m.appendChild(section('Revenus et dépenses',w));
-  setTimeout(()=>chart(cv,{type:'bar',data:{labels:ms2.map(mk=>monthName(mk)),datasets:[
-      {type:'line',label:'Revenus',data:ms2.map(()=>Math.round(c.income)),borderColor:css('--c2'),borderWidth:2,borderDash:[6,4],pointRadius:0,fill:false},
-      {label:'Dépenses',data:ex2,backgroundColor:ex2.map(v=>v>c.income?css('--c5'):css('--c5')+'99'),borderRadius:6,maxBarThickness:22}]},
-    options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v%1000?1:0)+'k'}}}}}),0);
   const ent=expCats(c); const P=CAT_COLORS();
   if(ent.length) m.appendChild(donutCard('Où va mon argent (moyenne par mois)',ent.map(([l,v],i)=>({label:l,value:v,color:i<8?P[i]:`hsl(${(i*53+20)%360} 55% 55%)`})),money(ent.reduce((a,x)=>a+x[1],0)),'par mois'));
   const recent=D.tx.map((t,i)=>({...t,i})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
@@ -1355,7 +1406,7 @@ function budgetExpenses(m,c){
 function catSheet(cat){
   if(cat==='Impôts') return taxSheet();
   const c=calc(); const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
-  const cm=ym(today()); let ms=[]; for(let i=12;i>=1;i--) ms.push(shiftMonth(cm,-i));
+  const cm=curMk(); let ms=[]; for(let i=12;i>=1;i--) ms.push(shiftMonth(cm,-i));
   let vals=ms.map(mk=>Math.round(monthTotals(mk,{cat})[cat]||0)); const f0=vals.findIndex(v=>v>0); if(f0>0){ ms=ms.slice(f0); vals=vals.slice(f0); }
   const avg=f0>=0?vals.reduce((a,b)=>a+b,0)/vals.length:0, last=vals[vals.length-1]||0, cur=Math.round(monthTotals(cm,{cat})[cat]||0);
   let draft=D.expenses.map((e,i)=>({...e,_i:i})).filter(e=>(e.category||'Autre')===cat); let editing=false, dirty=false;
@@ -1470,8 +1521,8 @@ function fixedSheet(idx){ const r=D.expenses[idx];
     save:(t,v)=>{ const per=periodVals(v); if(!per) return false; D.expenses[idx]={label:v.label,category:v.category,amount:num(v.amount),freq:v.freq||'mensuel',since:per.since,...(per.until?{until:per.until}:{})}; save(); return 'Charge modifiée'; }}); }
 
 /* ============ Statistiques ============ */
-let statMode='mois', statMonth=today().slice(0,7), statYear=new Date().getFullYear(), statCat='', statScope='tout';
-function viewStats(m,c){
+let statMode='mois', statMonth=null, statYear=new Date().getFullYear(), statCat='', statScope='tout';
+function viewStats(m,c){ if(!statMonth) statMonth=curMk();
   const top=document.createElement('div');
   const seg=document.createElement('div'); seg.className='seg';
   [['mois','Par mois'],['annee','Par année']].forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===statMode)b.className='on'; b.onclick=()=>{statMode=k;render();}; seg.appendChild(b); });
@@ -1497,7 +1548,7 @@ function viewStats(m,c){
     setTimeout(()=>chart(cv,{type:'bar',data:{labels:months.map(mk=>monthName(mk)),datasets:[{data:tots.map(Math.round),backgroundColor:months.map((mk,i)=>i===11?col:col+'66'),borderRadius:6},{type:'line',data:months.map(()=>Math.round(avg)),borderColor:css('--muted'),borderDash:[4,4],pointRadius:0,borderWidth:1.5}]},
       options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ statMonth=months[el[0].index]; render(); } },plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{grid:{display:false}},y:{ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,1)+'k'}}}}}),0);
     if(!statCat) catBreakdown(m,monthTotals(statMonth,opt),Object.fromEntries(catList().concat('Impôts').map(x=>[x,months.slice(0,11).reduce((a,mk)=>a+(monthTotals(mk,opt)[x]||0),0)/11])),colOf,'vs moyenne');
-    txList(m,t=>ym(t.date||'')===statMonth&&(!statCat||t.category===statCat),'Détail du mois');
+    txList(m,t=>perMk(t.date||'')===statMonth&&(!statCat||t.category===statCat),'Détail du mois');
   } else {
     const years=[...new Set([...D.tx,...D.extra].map(t=>+(t.date||'').slice(0,4)).filter(Boolean).concat(new Date().getFullYear()))].sort();
     const yTot=y=>{ const by={}; for(let k=1;k<=12;k++){ const mk=y+'-'+String(k).padStart(2,'0'); if(mk>today().slice(0,7)) break; const t=monthTotals(mk,opt); for(const x in t) by[x]=(by[x]||0)+t[x]; } return by; };
@@ -2259,9 +2310,9 @@ function pieView(body){
 /* Où va mon salaire : répartition d'un mois */
 function salarySplit(mk){
   const c=calc(), inc=c.income, y=+mk.slice(0,4), t=taxYear(y);
-  let cur=0; D.tx.forEach(x=>{ if(ym(x.date||'')===mk) cur+=+x.amount||0; });
+  let cur=0; D.tx.forEach(x=>{ if(perMk(x.date||'')===mk) cur+=+x.amount||0; });
   D.expenses.forEach(e=>{ if(!/imp[ôo]t/i.test(e.category||'')) cur+=e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0); });
-  const tax=t?(+t.due||0)/12:0, ext=D.extra.filter(x=>ym(x.date||'')===mk).reduce((a,x)=>a+(+x.amount||0),0);
+  const tax=t?(+t.due||0)/12:0, ext=D.extra.filter(x=>perMk(x.date||'')===mk).reduce((a,x)=>a+(+x.amount||0),0);
   const pb=c.plansBy;
   const parts=[
     {name:'Dépenses courantes',v:cur,col:css('--c5')},
@@ -2584,10 +2635,26 @@ function viewSettings(m){
   const nin=(k,unit,ph)=>{ const l=document.createElement('label'); l.className='prefin'; const i=document.createElement('input'); i.type='number'; i.inputMode='decimal'; i.step='any'; i.value=s[k]??''; i.placeholder=ph||''; i.onchange=()=>{ s[k]=parseFloat(i.value)||0; save(); toast('Enregistré'); }; l.appendChild(i); if(unit) l.insertAdjacentHTML('beforeend',`<span>${unit}</span>`); return l; };
   prow('Devise','Pour tous les montants de l\'app',cs);
   prow('Plafond 3a','Versement maximal par an',nin('p3Cap',esc(s.currency)));
-  prow('Jour de paie','Le salaire reçu ce jour-là sert au mois suivant',nin('payDay','du mois','25'));
+  prow('Jour de paie','Utilisé quand aucune période de salaire n\'est définie',nin('payDay','du mois','25'));
   prow('Réserve de sécurité','Objectif en mois de dépenses',nin('emergencyTarget','mois'));
   prow('Année de naissance','Pour calculer ta retraite',nin('birthYear','','1990'));
   m.appendChild(section(ico('gear',18)+' Préférences',pf));
+  // Périodes de salaire (gardées dans tes données, jamais dans le code de l'app)
+  { const pw=document.createElement('div'); const fmtD=d=>d.split('-').reverse().join('.'), cap=x=>x.charAt(0).toUpperCase()+x.slice(1);
+    const toTxt=()=>(s.periods||[]).map(p=>fmtD(p.start)+(p.carry?' report':'')).join('\n');
+    pw.innerHTML=`<p class="note" style="margin:-4px 0 10px">Une ligne par jour de paie (jj.mm.aaaa). Une période va jusqu'à la veille de la date suivante et compte pour le mois où elle passe le plus de jours. Ajoute « report » à une date sans salaire : la période reprend alors le solde de la précédente.</p>
+      <textarea rows="8" aria-label="Jours de paie" style="width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg);color:inherit"></textarea>
+      <button class="btn" style="width:100%;margin-top:10px">Enregistrer</button><div class="perlist" style="margin-top:10px"></div>`;
+    const ta=pw.querySelector('textarea'); ta.value=toTxt();
+    const list=()=>{ pw.querySelector('.perlist').innerHTML=periods().map(p=>`<div class="kv"><span>${fmtD(p.start)} → ${fmtD(p.end)}${p.carry?' · report':''}</span><b>${cap(monthName(p.mk,true))}</b></div>`).join('')||'<p class="note" style="margin:0">Aucune période : le jour de paie ci-dessus est utilisé.</p>'; };
+    list();
+    pw.querySelector('.btn').onclick=()=>{ const out=[], bad=[];
+      ta.value.split('\n').map(x=>x.trim()).filter(Boolean).forEach(l=>{ const a=l.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(.*)$/), b=l.match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);
+        const d=a?`${a[3]}-${a[2].padStart(2,'0')}-${a[1].padStart(2,'0')}`:b?`${b[1]}-${b[2]}-${b[3]}`:null, rest=a?a[4]:b?b[4]:'';
+        if(!d||isNaN(new Date(d+'T12:00:00Z'))) bad.push(l); else out.push(/report/i.test(rest)?{start:d,carry:true}:{start:d}); });
+      if(bad.length){ toast('Date non reconnue : '+bad[0]); return; }
+      s.periods=out.sort((x,y)=>x.start.localeCompare(y.start)); homeMk=null; bdMk=null; save(); list(); ta.value=toTxt(); toast('Périodes enregistrées'); };
+    m.appendChild(section(ico('budget',18)+' Périodes de salaire',pw)); }
   const lr=D.lastRefresh; const st=document.createElement('div');
   st.innerHTML=(lr?`<div class="prefrow"><div><b>Dernière mise à jour</b><small>${esc(lr.at)} · ${lr.ok} cours reçus</small></div><span class="akb ${lr.err.length?'err':'ok'}">${lr.err.length?'À vérifier':'OK'}</span></div>${lr.err.length?'<ul class="errl">'+lr.err.map(x=>`<li>⚠ ${esc(x)}</li>`).join('')+'</ul>':''}`:'<p class="note" style="margin:0">Pas encore de mise à jour des cours.</p>')
     +'<button class="btn" id="tryNow" style="margin-top:10px;width:100%">'+ico('refresh',16)+' Mettre à jour les cours maintenant</button>';
