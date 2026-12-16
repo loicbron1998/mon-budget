@@ -1486,17 +1486,52 @@ function budgetExpenses(m,c){
   const zero=[...new Set([...D.expenses,...D.tx,...D.extra].map(e=>e.category||'Autre'))].filter(k=>!(T[k]>0));
   if(zero.length){ const z=document.createElement('div'); z.className='zchips'; z.innerHTML=zero.map(k=>`<button data-cat="${esc(k)}"><em style="background:${CC(k)}"></em>${esc(k)}</button>`).join('');
     z.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.cat,mk)); m.appendChild(z); }
-  // opérations du mois, groupées par jour
-  const w=document.createElement('div'); let last='';
-  w.innerHTML=ops.length?ops.map(t=>{ const h=t.date!==last?`<div class="oday">${new Date(t.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long'})}</div>`:''; last=t.date;
-      return h+`<div class="orow" ${t.k==='tx'?`data-tx="${t.i}"`:`data-cat="${esc(t.category||'Autre')}"`} role="button">${badge(t.category,CC(t.category||'Autre'))}<div class="onm"><b>${esc(t.label||t.category)}</b><small>${esc(t.category||'Autre')}${t.k==='ex'?' · extraordinaire':''}</small></div><span class="oa">−${money(t.amount,2)}</span></div>`; }).join('')
-    :'<p class="note" style="margin:0">Aucune dépense notée pour ce mois. Touche + pour en ajouter.</p>';
+  // opérations du mois : les 4 dernières, « Voir plus » pour tout (recherche, filtres, tris)
+  const w=document.createElement('div');
+  w.innerHTML=ops.length?opsRows(ops.slice(0,4),CC,true)+(ops.length>4?`<button class="more opsmore" style="width:100%;margin-top:10px">Voir les ${ops.length} opérations</button>`:''):'<p class="note" style="margin:0">Aucune dépense notée pour ce mois. Touche + pour en ajouter.</p>';
   w.querySelectorAll('.orow[data-cat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.cat,mk));
-  m.appendChild(section('Opérations de '+esc(L),w));
+  const om=w.querySelector('.opsmore'); if(om) om.onclick=()=>opsSheet(mk);
+  const osec=section('Dernières opérations',w,{right:'<button class="link opsall">Voir plus</button>'}); osec.querySelector('.opsall').onclick=()=>opsSheet(mk); m.appendChild(osec);
   const w2=document.createElement('div'); expCharts(w2,{mk,col:css('--c5'),onSel:k=>{ bdMk=k; render(); }}); m.appendChild(section('Évolution',w2));
   if(expCat){ const k=expCat; setECat(''); setTimeout(()=>catSheet(k,mk),60); }
 }
 
+/* Liste complète des opérations : recherche, filtres (période, catégorie) et tris */
+let opsQ='', opsScope='m', opsCat='', opsSort='dd';
+function opsRows(list,CC,grouped){ let last='';
+  return list.map(t=>{ const h=grouped&&t.date!==last?`<div class="oday">${new Date(t.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long',year:t.date.slice(0,4)===today().slice(0,4)?undefined:'numeric'})}</div>`:''; last=t.date;
+    return h+`<div class="orow" ${t.k==='tx'?`data-tx="${t.i}"`:`data-cat="${esc(t.category||'Autre')}"`} role="button">${badge(t.category,CC(t.category||'Autre'))}<div class="onm"><b>${esc(t.label||t.category)}</b><small>${esc(t.category||'Autre')}${grouped?'':' · '+new Date(t.date+'T12:00:00').toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})}${t.k==='ex'?' · extraordinaire':''}</small></div><span class="oa">−${money(t.amount,2)}</span></div>`; }).join(''); }
+function allOps(){ return [...D.tx.map((t,i)=>({...t,i,k:'tx'})),...D.extra.map((t,i)=>({...t,i,k:'ex'}))]; }
+function opsSheet(mk){
+  clearSheetCharts(); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+  const body=$('#sheetBody'), CC=catColors(); $('#sheetWrap .sheet').classList.add('tall');
+  const cats=[...new Set(allOps().map(t=>t.category||'Autre'))].sort((a,b)=>a.localeCompare(b,'fr'));
+  if(opsCat&&!cats.includes(opsCat)) opsCat='';
+  body.innerHTML=`<div class="shh"><h2>Opérations</h2><button class="x" aria-label="Fermer">×</button></div>
+    <input class="opsq" type="search" placeholder="Rechercher (libellé, catégorie, montant)" aria-label="Rechercher" style="width:100%;box-sizing:border-box;font:inherit;padding:11px 14px;border-radius:14px;border:1px solid var(--border);background:var(--chip);color:inherit;margin-bottom:10px">
+    <div class="seg opsc" style="margin-bottom:10px"><button data-v="m">${esc(capF(monthName(mk,true)))}</button><button data-v="a">Toutes les périodes</button></div>
+    <div class="zchips opsk" style="margin:0 0 10px"></div>
+    <div class="seg opss" style="margin-bottom:12px"><button data-v="dd">Récentes</button><button data-v="da">Anciennes</button><button data-v="ad">Montant ↓</button><button data-v="aa">Montant ↑</button></div>
+    <div class="opsn note" style="margin-bottom:6px"></div><div class="opsl"></div>`;
+  body.querySelector('.x').onclick=closeSheet;
+  const q=body.querySelector('.opsq'); q.value=opsQ;
+  const segs=(sel,get,set)=>body.querySelectorAll(sel+' button').forEach(b=>{ b.classList.toggle('on',b.dataset.v===get()); b.onclick=()=>{ set(b.dataset.v); body.querySelectorAll(sel+' button').forEach(x=>x.classList.toggle('on',x===b)); list(); }; });
+  segs('.opsc',()=>opsScope,v=>opsScope=v); segs('.opss',()=>opsSort,v=>opsSort=v);
+  const kc=body.querySelector('.opsk');
+  const chips=()=>{ kc.innerHTML=['',...cats].map(k=>`<button data-k="${esc(k)}" style="${k===opsCat?`background:${k?CC(k):'var(--accent)'};color:#fff`:''}">${k?`<em style="background:${k===opsCat?'#fff':CC(k)}"></em>`:''}${esc(k||'Toutes')}</button>`).join('');
+    kc.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{ opsCat=b.dataset.k; chips(); list(); }); };
+  const list=()=>{ const s=opsQ.trim().toLowerCase(), num=parseFloat(s.replace(',','.'));
+    let L=allOps().filter(t=>(opsScope==='a'||perMk(t.date||'')===mk)&&(!opsCat||(t.category||'Autre')===opsCat)&&(!s||`${t.label||''} ${t.category||''}`.toLowerCase().includes(s)||(!isNaN(num)&&String(t.amount).startsWith(String(num)))));
+    const cmp={dd:(a,b)=>(b.date||'').localeCompare(a.date||''),da:(a,b)=>(a.date||'').localeCompare(b.date||''),ad:(a,b)=>(+b.amount||0)-(+a.amount||0),aa:(a,b)=>(+a.amount||0)-(+b.amount||0)}[opsSort];
+    L.sort(cmp); const tot=L.reduce((a,t)=>a+(+t.amount||0),0);
+    body.querySelector('.opsn').textContent=`${L.length} opération${L.length>1?'s':''} · total ${hideAmt?MASK:fmt(tot,2)+' '+D.settings.currency}`;
+    const el=body.querySelector('.opsl'); el.innerHTML=L.length?opsRows(L,CC,opsSort[0]==='d'):'<p class="note">Aucune opération ne correspond.</p>';
+    el.querySelectorAll('[data-tx]').forEach(r=>r.onclick=()=>budgetSheet('Dépense',+r.dataset.tx));
+    el.querySelectorAll('.orow[data-cat]').forEach(r=>r.onclick=()=>catSheet(r.dataset.cat,perMk(today()))); };
+  q.oninput=()=>{ opsQ=q.value; list(); };
+  chips(); list();
+  $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+}
 /* ===== Onglet Revenus : vue d'ensemble du mois, sources, évolution, revenus fixes ===== */
 function budgetIncome(m,c){
   const mk=selMk(), L=monthName(mk,true), P=CAT_COLORS();
