@@ -464,6 +464,14 @@ html,body{overscroll-behavior-y:contain}
 .csstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}
 .csstats div{background:var(--chip);border-radius:14px;padding:10px 11px}.csstats small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:2px}.csstats b{font-size:15px}
 .cstabs{margin-bottom:14px}
+.tip{display:flex;gap:12px;align-items:flex-start;background:var(--chip);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.tip .tipi{font-size:22px;line-height:1;flex:none;width:30px;text-align:center;padding-top:2px}
+.tip b{font-size:14.5px;display:block;margin-bottom:2px}.tip p{margin:0;font-size:13.5px;line-height:1.45;color:var(--muted)}
+.tipday{background:linear-gradient(135deg,color-mix(in srgb,#f6b73c 22%,var(--card)),color-mix(in srgb,#f08a24 12%,var(--card)));border-radius:20px;padding:12px 12px 4px;margin-bottom:6px}
+.tipday>small{display:block;font-size:12px;font-weight:700;color:#c46a0c;margin:0 4px 8px;text-transform:uppercase;letter-spacing:.04em}
+.tipday .tip{background:var(--card)}
+.cshead .cbadge svg{width:22px;height:22px;stroke:#fff}
+#tipsBtn{color:#e08a14}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -494,6 +502,7 @@ html,body{overscroll-behavior-y:contain}
   <button class="ib" id="hideBtn" title="Masquer les montants" aria-label="Masquer les montants"></button>
   <button class="ib hidden" id="refreshBtn" title="Actualiser les cours" aria-label="Actualiser les cours"></button>
   <button class="ib hidden" id="lockNow" title="Verrouiller" aria-label="Verrouiller" style="display:none"></button>
+  <button class="ib" id="tipsBtn" title="Pistes d'économie" aria-label="Pistes d'économie"></button>
   <button class="ib" id="gearBtn" title="Réglages" aria-label="Réglages"></button>
 </header>
 <nav id="nav"></nav>
@@ -1025,7 +1034,7 @@ const I={
   key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9m-3 3l3 3m-6 0l2 2"/>',
   paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  bulb:'<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   refresh:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
   piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4l-2 1-1 3h-3v-2h-4v2H7l-1-3a5 5 0 0 1-1-3z"/><circle cx="15" cy="10" r=".8"/>',
@@ -1555,6 +1564,98 @@ function opsSheet(mk){
     el.querySelectorAll('.orow[data-cat]').forEach(r=>r.onclick=()=>catSheet(r.dataset.cat,perMk(today()))); };
   q.oninput=()=>{ opsQ=q.value; list(); };
   chips(); list();
+  $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+}
+/* ===== Pistes d'économie : constats sur tes chiffres + astuces par thème ===== */
+const TIPS={
+ 'Courses':[
+  ['🛒','Liste et menus de la semaine','Planifie 4–5 repas, fais la liste à partir de ce que tu as déjà. Moins d\'achats impulsifs, moins de gaspillage.'],
+  ['🏷️','Marques propres','Les lignes « budget » et marques propres des grandes enseignes coûtent souvent nettement moins pour une qualité proche.'],
+  ['⚖️','Compare le prix au kilo','Le prix au kg ou au litre sur l\'étiquette évite les faux bons plans des grands formats.'],
+  ['🥡','Invendus du jour','Les applis d\'invendus (Too Good To Go…) et les rayons « date courte » permettent de bien manger pour peu.'],
+  ['🍱','Lunch maison','Préparer son repas de midi 3 jours sur 5 fait vite une différence sur un mois.'],
+  ['😋','Jamais le ventre vide','Faire ses courses après avoir mangé limite les achats non prévus.']],
+ 'Abonnements':[
+  ['🔁','Audit tous les 3 mois','Liste tous tes prélèvements et résilie ce que tu n\'as pas utilisé le mois passé.'],
+  ['📺','Un streaming à la fois','Fais tourner les services : un mois l\'un, un mois l\'autre, plutôt que tous en parallèle.'],
+  ['📱','Forfait mobile','Compare ton forfait avec les offres low-cost : à usage égal, l\'écart peut être important.'],
+  ['⏰','Essais gratuits','Note la date de fin d\'un essai gratuit dès l\'inscription pour le résilier à temps.']],
+ 'Assurances':[
+  ['🩺','Franchise LAMal','Si tu as peu de frais médicaux et une réserve d\'épargne, une franchise plus haute réduit la prime. Le changement se fait pour le 1er janvier.'],
+  ['📞','Modèle alternatif','Les modèles médecin de famille ou télémédecine sont moins chers que le modèle standard.'],
+  ['🔎','Comparer les primes','priminfo.admin.ch compare toutes les caisses. La résiliation de l\'assurance de base se fait en général jusqu\'au 30 novembre.'],
+  ['🧾','Complémentaires','Relis tes assurances complémentaires : garde celles que tu utilises vraiment.']],
+ 'Impôts et 3a':[
+  ['🏦','3e pilier au maximum','En 2027, salarié avec caisse de pension : jusqu\'à 7 373 CHF déductibles du revenu imposable (7 258 CHF en 2026).'],
+  ['⏪','Rachats 3a rétroactifs','Dès 2027, tu peux combler les lacunes 3a des années 2025 et suivantes, à condition d\'avoir versé le maximum de l\'année en cours.'],
+  ['🧩','Plusieurs comptes 3a','Ouvrir plusieurs comptes permet d\'échelonner les retraits plus tard et de réduire l\'impôt sur le capital.'],
+  ['🚆','Frais professionnels','Transports, repas, formation : vérifie ce que tu peux déduire dans ta déclaration.'],
+  ['🗓️','Acomptes d\'impôts','Provisionner chaque mois (comme l\'app le fait) évite les mauvaises surprises ; certains cantons rémunèrent les paiements anticipés.']],
+ 'Logement et énergie':[
+  ['🌡️','Un degré de moins','Baisser le chauffage d\'1 °C économise environ 6 % d\'énergie de chauffage.'],
+  ['🔌','Veilles','Une multiprise à interrupteur coupe d\'un geste les appareils en veille.'],
+  ['🧺','Lessive à 30 °C','Suffit pour la plupart du linge, et le programme éco consomme moins.'],
+  ['📉','Taux de référence','Si le taux hypothécaire de référence baisse, tu peux demander une baisse de loyer à ton bailleur.']],
+ 'Mobilité':[
+  ['🎫','Billets dégriffés','Les billets à prix réduit des CFF (réservés à l\'avance) coûtent bien moins que le plein tarif.'],
+  ['🚲','Trajets courts','Vélo ou marche pour moins de 3 km : gratuit et bon pour la santé.'],
+  ['🧮','Le bon abonnement','Compare ton usage réel avec le demi-tarif ou un abonnement de parcours.']],
+ 'Habitudes':[
+  ['💸','Paie-toi d\'abord','Le jour de paie, vire automatiquement ton épargne avant de dépenser le reste.'],
+  ['⏳','Règle des 48 heures','Pour un achat non essentiel, attends 48 h. Souvent, l\'envie passe.'],
+  ['🎯','Budget plaisir fixe','Un montant fixe pour les envies : quand il est dépensé, c\'est fini jusqu\'à la paie suivante.'],
+  ['📦','Vendre l\'inutile','Ce qui dort dans les placards peut se revendre en ligne.'],
+  ['🚫','Semaine sans dépense','Une semaine par mois avec seulement l\'essentiel : bon test et bonne économie.']],
+ 'Placements':[
+  ['🛟','Fonds d\'urgence','Garde 3 à 6 mois de dépenses disponibles avant d\'investir davantage.'],
+  ['📊','Frais des ETF','Regarde le TER : quelques dixièmes de % par an pèsent lourd sur 20 ans.'],
+  ['🔁','Investir régulièrement','Un montant fixe chaque mois lisse les hauts et les bas du marché.'],
+  ['💱','Frais de change','Les achats en devises étrangères coûtent cher avec certaines cartes : compare.']]
+};
+let tipsTheme='';
+function tipInsights(){ const out=[], cur=curMk(), T=monthTotals(cur), V=monthTotals(cur,{variableOnly:true});
+  const prevM=expMonths(cur).filter(k=>k<cur), avgOf=cat=>prevM.length?prevM.reduce((a,k)=>a+(monthTotals(k,{cat})[cat]||0),0)/prevM.length:0;
+  // doublons possibles
+  const seen={}, dup=[]; D.tx.forEach(t=>{ const k=t.date+'|'+(+t.amount).toFixed(2); if(seen[k]) dup.push(t); else seen[k]=t; });
+  if(dup.length) out.push(['🔍','Doublon possible',`${dup.length} dépense${dup.length>1?'s':''} au même montant le même jour (ex. ${money(dup[0].amount,2)} le ${new Date(dup[0].date+'T12:00:00').toLocaleDateString('fr-CH')}). Vérifie que ce n'est pas saisi deux fois.`]);
+  // tabac
+  const tab=Object.keys(V).find(k=>/cigar|tabac|vape|pu?ff/i.test(k));
+  if(tab){ const [pa,pb]=perBounds(cur), tot=(new Date(pb)-new Date(pa))/864e5+1, el=Math.max(1,Math.min(tot,(new Date(today())-new Date(pa))/864e5+1)), m=Math.max(V[tab]*tot/el,avgOf(tab)), y=m*12; if(y>0) out.push(['🚭',tab,`Environ ${money(m)} par mois, soit ${money(y)} sur un an. Réduire de moitié libérerait ${money(y/2)} par an.`]); }
+  // petites dépenses
+  const small=D.tx.filter(t=>perMk(t.date||'')===cur&&(+t.amount||0)<20);
+  if(small.length>=4) out.push(['🪙','Les petites dépenses',`${small.length} achats de moins de 20 CHF ce mois, pour ${money(small.reduce((a,t)=>a+(+t.amount||0),0),2)}. Ce sont souvent eux qui font déraper un budget.`]);
+  // catégorie en hausse
+  Object.entries(V).filter(([k,v])=>v>0&&k!==tab).forEach(([k,v])=>{ const a=avgOf(k); if(a>30&&v>a*1.15) out.push(['📈',k+' en hausse',`${money(v)} ce mois contre ${money(a)} en moyenne (+${fmt((v/a-1)*100,0)} %).`]); });
+  // abonnements
+  const ab=D.expenses.filter(e=>/abonn|stream|netflix|spotify/i.test((e.category||'')+' '+(e.label||''))).reduce((a,e)=>a+(e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)),0);
+  if(ab>0) out.push(['🔁','Abonnements',`${money(ab)} par mois, soit ${money(ab*12)} par an. Un tri tous les 3 mois vaut la peine.`]);
+  // assurance maladie
+  const am=D.expenses.filter(e=>/maladie|lamal/i.test((e.category||'')+' '+(e.label||''))).reduce((a,e)=>a+(e.freq==='annuel'?(+e.amount||0)/12:(+e.amount||0)),0);
+  if(am>0) out.push(['🩺','Assurance maladie',`${money(am)} par mois (${money(am*12)} par an). Compare franchise et modèle sur priminfo.admin.ch avant le délai de résiliation de fin novembre.`]);
+  // 3a
+  const y=+today().slice(0,4)+(today().slice(5,7)==='12'?1:0), max=y>=2027?7373:7258, p3=D.plans.filter(p=>p.kind==='3e pilier'&&p.active!==false).reduce((a,p)=>a+(+p.amount||0),0)*12;
+  if(p3>0&&p3<max) out.push(['🏦','Marge 3a',`Au rythme actuel, tu verses ${money(p3)} sur ${y}. Il reste ${money(max-p3)} déductibles avant le plafond de ${money(max)} (${y}).`]);
+  if(p3>max) out.push(['⚠️','3a au-dessus du plafond',`Tes versements prévus (${money(p3)} par an) dépassent le plafond déductible de ${money(max)} : l'excédent n'est pas déductible.`]);
+  // solde du mois
+  const sol=monthIncome(cur).total-sumObj(T)-monthInv(cur)-carryOut(cur);
+  if(sol>200) out.push(['💸','Solde disponible',`Il te reste ${money(sol)} ce mois. Mets-en une partie de côté dès maintenant plutôt qu'en fin de période.`]);
+  return out; }
+function tipsSheet(){
+  clearSheetCharts(); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+  const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
+  const all=Object.entries(TIPS).flatMap(([th,L])=>L.map(t=>[th,...t])), day=Math.floor(Date.now()/864e5), td=all[day%all.length];
+  const card=(e,t,x,extra='')=>`<div class="tip"${extra}><span class="tipi">${e}</span><div><b>${esc(t)}</b><p>${esc(x)}</p></div></div>`;
+  const ins=tipInsights();
+  const draw=()=>{ const themes=Object.keys(TIPS), list=tipsTheme?[[tipsTheme,TIPS[tipsTheme]]]:Object.entries(TIPS);
+    body.innerHTML=`<div class="cshead"><span class="cbadge" style="background:linear-gradient(135deg,#f6b73c,#f08a24)">${ico('bulb',22)}</span><div><h2>Pistes d'économie</h2><small>Constats sur tes chiffres et astuces utiles</small></div><button class="x" aria-label="Fermer">×</button></div>
+      <div class="tipday"><small>Astuce du jour · ${esc(td[0])}</small>${card(td[1],td[2],td[3])}</div>
+      <h3 class="sub">Pour toi ce mois</h3>${ins.length?ins.map(x=>card(...x)).join(''):'<p class="note">Rien de particulier à signaler ce mois-ci. Continue à noter tes dépenses pour des pistes plus précises.</p>'}
+      <h3 class="sub">Astuces par thème</h3><div class="zchips tipth">${['',...themes].map(k=>`<button data-k="${esc(k)}" style="${k===tipsTheme?'background:var(--accent);color:#fff':''}">${esc(k||'Tous')}</button>`).join('')}</div>
+      ${list.map(([th,L])=>`${tipsTheme?'':`<div class="oday">${esc(th)}</div>`}${L.map(t=>card(...t)).join('')}`).join('')}
+      <p class="note" style="margin-top:12px">Repères généraux, pas un conseil financier personnalisé. Plafonds 3a : OFAS.</p>`;
+    body.querySelector('.x').onclick=closeSheet;
+    body.querySelectorAll('.tipth [data-k]').forEach(b=>b.onclick=()=>{ tipsTheme=b.dataset.k; draw(); body.querySelector('.tipth').scrollIntoView({block:'start'}); }); };
+  draw();
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
 }
 /* ===== Onglet Revenus : vue d'ensemble du mois, sources, évolution, revenus fixes ===== */
@@ -3018,6 +3119,7 @@ function lockAtStart(){ if(!D.settings.pwdHash||D.isDemo) return; const seen=+SS
 $('#lockPwd').onkeydown=e=>{ if(e.key==='Enter') $('#lockBtn').click(); };
 const setHideIcon=()=>{ const b=$('#hideBtn'); b.innerHTML=ico(hideAmt?'eyeoff':'eye'); b.classList.toggle('on',hideAmt); b.title=hideAmt?'Afficher les montants':'Masquer les montants'; };
 setCurBtn(); $('#curBtn').onclick=()=>{ if(!$('#sheetWrap').classList.contains('hidden')) closeSheet(); changeCurrency(D.settings.currency==='CHF'?'USD':'CHF'); };
+$('#tipsBtn').innerHTML=ico('bulb'); $('#tipsBtn').onclick=()=>tipsSheet();
 setHideIcon(); $('#hideBtn').onclick=()=>{ hideAmt=!hideAmt; try{localStorage.setItem(KEY+'.hide',hideAmt?'1':'0')}catch(e){} setHideIcon(); render(); if(!$('#sheetWrap').classList.contains('hidden')) closeSheet(); toast(hideAmt?'Montants masqués (les % restent visibles)':'Montants affichés'); };
 $('#lockNow').onclick=lock; $('#refreshBtn').innerHTML=ico('refresh'); $('#ptr').innerHTML=ico('refresh',20); $('#lockNow').innerHTML=ico('lock'); $('#gearBtn').innerHTML=ico('gear'); $('#gearBtn').onclick=()=>goto('settings');
 $('#refreshBtn').onclick=refreshPrices;

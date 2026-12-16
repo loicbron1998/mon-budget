@@ -1,6 +1,6 @@
 // Mon Budget : fonctionne hors ligne. Les cours (API) passent toujours par le réseau.
 // La page est toujours redemandée au serveur sans cache (no-store) : chaque nouvelle version publiée s'affiche au prochain lancement.
-const CACHE='monbudget-v22';
+const CACHE='monbudget-v23';
 const FILES=['./','index.html','manifest.webmanifest','icon-192.png','icon-512.png','apple-touch-icon.png',
   'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))));self.skipWaiting();});
