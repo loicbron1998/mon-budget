@@ -30,12 +30,11 @@ def chart(sym):
         out = {d: v / 100 for d, v in out.items()}; cur = "GBP"
     return cur, out
 
-def search_isin(isin, ex):
-    j = get(f"https://query1.finance.yahoo.com/v1/finance/search?q={isin}&quotesCount=10&newsCount=0")
+def search_isin(q, ex):
+    j = get(f"https://query1.finance.yahoo.com/v1/finance/search?q={urllib.parse.quote(q)}&quotesCount=12&newsCount=0")
     syms = [x["symbol"] for x in j.get("quotes", []) if x.get("symbol")]
     suf = SUF.get(ex, "")
-    pref = [s for s in syms if suf and s.endswith(suf)] or syms
-    return pref[0] if pref else None
+    return [s for s in syms if suf and s.endswith(suf)] + [s for s in syms if not (suf and s.endswith(suf))]
 
 def thin(p):
     cut = (datetime.date.today() - datetime.timedelta(days=400)).isoformat()
@@ -55,13 +54,20 @@ for name, isin, sym, ex in liste:
     key = f"{sym}|{ex}"
     ysym = sym + SUF.get(ex, "")
     try:
+        cur, p = None, {}
         try:
             cur, p = chart(ysym)
         except Exception:
-            alt = search_isin(isin, ex) if isin else None
-            if not alt: raise
-            ysym = alt; cur, p = chart(ysym)
-        if len(p) < 5: raise ValueError("trop peu de cours")
+            pass
+        if len(p) < 50:  # symbole introuvable ou peu échangé : on cherche une autre cotation par ISIN
+            for alt in (search_isin(isin or name, ex) or []):
+                try:
+                    c2, p2 = chart(alt)
+                except Exception:
+                    continue
+                if len(p2) >= 50:
+                    ysym, cur, p = alt, c2, p2; break
+        if len(p) < 5: raise ValueError("introuvable")
         items[key] = {"name": name, "isin": isin, "sym": sym, "ex": ex, "ys": ysym, "cur": cur, "p": thin(p)}
     except Exception as e:
         errs.append(f"{key}: {e}")
