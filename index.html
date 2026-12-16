@@ -718,6 +718,51 @@ function carryIn(mk){ const P=periods(), i=P.findIndex(p=>p.mk===mk&&p.carry); i
 function monthSolde(mk,depth=0){ if(depth>24) return 0; const f=carryIn(mk); return monthIncomeBase(mk).total+(f?monthSolde(f,depth+1):0)-sumObj(monthTotals(mk))-monthInv(mk); }
 function carryOut(mk){ const P=periods(), i=P.findIndex((p,j)=>p.carry&&j>0&&P[j-1].mk===mk&&p.mk!==mk); if(i<0||today()<P[i].start) return 0; return monthSolde(mk); }
 function monthIncome(mk){ const r=monthIncomeBase(mk), f=carryIn(mk); if(f){ const v=monthSolde(f); r.items.push({l:'Report de '+monthName(f,true),v,carry:true}); r.total+=v; } return r; }
+/* Courbe des dépenses réutilisable : Tout / 6 mois (un point par mois, moyenne, total de chaque mois) ou 1 mois (cumul jour par jour) */
+const EXP_PER=[['all','Tout'],['6','6 mois'],['1','1 mois']];
+let expPer='all'; try{ expPer=localStorage.getItem(KEY+'.eper')||'all'; }catch(e){} if(!EXP_PER.some(x=>x[0]===expPer)) expPer='all';
+function perBounds(mk){ const P=periods().filter(p=>p.mk===mk); return P.length?[P[0].start,P[P.length-1].end]:[mk+'-01',lastDay(mk)]; }
+function expMonths(endMk){ const first=[...D.tx,...D.extra].map(t=>perMk(t.date||'')).filter(Boolean).sort()[0]||endMk;
+  const out=[]; for(let k=first<endMk?first:endMk;k<=endMk&&out.length<120;k=shiftMonth(k,1)) out.push(k); return out; }
+function catVal(mk,cat){ const o=monthTotals(mk,cat?{cat}:{}); return cat?(o[cat]||0):sumObj(o); }
+function expCurve(host,{mk,cat,col,sheet,onSel,showInc}){
+  const wrap=document.createElement('div'); host.appendChild(wrap); let ch=null;
+  const kill=()=>{ if(!ch) return; const i=charts.indexOf(ch); if(i>=0) charts.splice(i,1); if(sheetChart===ch) sheetChart=null; ch.destroy(); ch=null; };
+  const mount=(cv,cfg)=>setTimeout(()=>{ if(!cv.isConnected) return; chartDefaults(); ch=new Chart(cv,cfg); if(sheet) sheetChart=ch; else charts.push(ch); },0);
+  const draw=()=>{ kill(); col=col||css('--c5'); const cur=curMk();
+    wrap.innerHTML=''; const seg=document.createElement('div'); seg.className='seg'; seg.style.margin='0 0 10px';
+    EXP_PER.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===expPer) b.className='on'; b.onclick=e=>{ e.stopPropagation(); expPer=k; try{localStorage.setItem(KEY+'.eper',k)}catch(x){} draw(); }; seg.appendChild(b); });
+    wrap.appendChild(seg);
+    const [bx,cv]=chartBox(); bx.style.height='200px'; wrap.appendChild(bx);
+    const info=document.createElement('div'); wrap.appendChild(info);
+    const yk={beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':Math.abs(v)>=1000?fmt(v/1000,v%1000?1:0)+'k':fmt(v,0)}};
+    if(expPer==='1'){ // cumul jour par jour sur la période du mois choisi
+      const [a,b]=perBounds(mk), days=[]; for(let d=a;d<=b&&days.length<62;d=addDays(d,1)) days.push(d);
+      const fixed=cat?((monthTotals(mk,{cat})[cat]||0)-(monthTotals(mk,{cat,variableOnly:true})[cat]||0)):sumObj(monthTotals(mk))-sumObj(monthTotals(mk,{variableOnly:true}));
+      const byDay={}; [...D.tx,...D.extra].forEach(t=>{ if(perMk(t.date||'')===mk&&(!cat||(t.category||'Autre')===cat)) byDay[t.date]=(byDay[t.date]||0)+(+t.amount||0); });
+      const before=Object.entries(byDay).filter(([d])=>d<a).reduce((x,[,v])=>x+v,0); let run=fixed+before; const t0=today();
+      const cum=days.map(d=>{ run+=byDay[d]||0; return d<=t0?Math.round(run):null; }), tot=fixed+Object.values(byDay).reduce((x,v)=>x+v,0);
+      const incT=showInc&&!cat?monthIncome(mk).total:0;
+      const ds=[{label:cat||'Dépenses cumulées',data:cum,borderColor:col,backgroundColor:col+'22',fill:true,stepped:true,pointRadius:0,borderWidth:2.2}];
+      if(incT) ds.push({label:'Revenus',data:days.map(()=>Math.round(incT)),borderColor:css('--c2'),borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false});
+      mount(cv,{type:'line',data:{labels:days.map(d=>new Date(d+'T12:00:00').toLocaleDateString('fr-CH',{day:'numeric',month:'short'})),datasets:ds},
+        options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:yk}}});
+      info.innerHTML=`<p class="note" style="margin:4px 0 6px">Addition jour par jour du ${new Date(a+'T12:00:00').toLocaleDateString('fr-CH')} au ${new Date(b+'T12:00:00').toLocaleDateString('fr-CH')} (charges fixes comptées dès le premier jour).</p>
+        <div class="kv"><span>Charges fixes</span><b>${money(fixed)}</b></div><div class="kv"><span>Dépenses notées</span><b>${money(tot-fixed)}</b></div><div class="kv"><span><b>Total ${esc(monthName(mk,true))}</b></span><b>${money(tot)}</b></div>`;
+      return; }
+    let M=expMonths(cur); if(mk<M[0]) M=expMonths(cur).length?[...(()=>{ const o=[]; for(let k=mk;k<=cur;k=shiftMonth(k,1)) o.push(k); return o; })()]:[mk];
+    if(expPer==='6') M=M.slice(-6);
+    const V=M.map(k=>Math.round(catVal(k,cat))), si=M.indexOf(mk), done=V.filter((_,i)=>M[i]<cur), base=done.length?done:V, avg=base.reduce((x,v)=>x+v,0)/(base.length||1), tot=V.reduce((x,v)=>x+v,0);
+    const ds=[{label:cat||'Dépenses',data:V,backgroundColor:V.map((_,i)=>i===si?col:col+'66'),borderRadius:6,maxBarThickness:28},
+      {type:'line',label:'Moyenne',data:M.map(()=>Math.round(avg)),borderColor:css('--muted'),borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false}];
+    if(showInc&&!cat) ds.unshift({type:'line',label:'Revenus',data:M.map(k=>Math.round(monthIncome(k).total)),borderColor:css('--c2'),borderWidth:2,pointRadius:2,tension:.25,fill:false});
+    mount(cv,{type:'bar',data:{labels:M.map(k=>monthName(k)),datasets:ds},
+      options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length&&onSel) onSel(M[el[0].index]); },interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:yk}}});
+    info.innerHTML=`<p class="note" style="margin:4px 0 6px">Barres : total de chaque mois · pointillés : moyenne ${done.length?'des mois terminés':'du mois en cours'}${onSel?' · touche une barre pour choisir le mois':''}.</p>
+      <div class="kv"><span>Moyenne / mois</span><b>${money(avg)}</b></div><div class="kv"><span>Total sur ${M.length} mois</span><b>${money(tot)}</b></div>
+      <div class="tl" style="margin-top:6px">${M.map((k,i)=>`<div class="te"><span class="td">${esc(monthName(k))}</span><span class="tn">${i===si?'<b>mois choisi</b>':''}</span><b>${money(V[i])}</b></div>`).reverse().join('')}</div>`;
+  };
+  draw(); return wrap; }
 function monthOpts(){ const cm=ym(today()), out=[]; for(let i=1;i>=-12;i--){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
 function yieldOf(h){ const b=+h.balance||0, d=h.deposited==null?b:+h.deposited||0, g=b-d; return {dep:d,g,p:d>0?g/d*100:null}; }
 function monthList(a,b){ const cm=ym(today()), out=[]; for(let i=a;i<=b;i++){ const mk=shiftMonth(cm,i); const l=monthName(mk,true); out.push([mk,l.charAt(0).toUpperCase()+l.slice(1)]); } return out; }
@@ -1325,12 +1370,10 @@ function budgetDash(m,c){
   m.insertAdjacentHTML('beforeend',`<div class="hero alt"><div class="hl">${c.free>=0?'Reste libre chaque mois':'Il te manque chaque mois'}</div><div class="hv">${money(Math.abs(c.free))}</div>
     <div class="hs">Revenus ${money(c.income)} · dépenses ${money(c.monthlyExp+c.extraYear/12)} · placements ${money(c.plansTotal)}</div>
     <div class="stack"><div style="width:${Math.min(100,c.monthlyExp/(c.income||1)*100)}%;background:#ffffffcc"></div><div style="width:${Math.min(100,c.extraYear/12/(c.income||1)*100)}%;background:#ffffff99"></div><div style="width:${Math.min(100,c.plansTotal/(c.income||1)*100)}%;background:#ffffff55"></div></div></div>`);
-  // Revenus et dépenses : mois au choix, évolution d'une catégorie, répartition du total en %
+  // Revenus et dépenses : mois au choix, courbes (Tout / 6 mois / 1 mois) par catégorie, répartition du total en %
   const cur=curMk(); if(!bdMk||bdMk>cur) bdMk=cur; const mk=bdMk;
-  let st=shiftMonth(cur,-11); if(mk<st) st=mk; const ms=[]; for(let k=st;k<=cur&&ms.length<60;k=shiftMonth(k,1)) ms.push(k);
-  let f0=ms.findIndex(k=>D.tx.some(t=>perMk(t.date||'')===k)||D.extra.some(t=>perMk(t.date||'')===k)); if(f0<0) f0=ms.length-1; f0=Math.min(f0,ms.indexOf(mk));
-  const M=ms.slice(f0), TOT=M.map(k=>monthTotals(k)), EX=TOT.map(o=>Math.round(sumObj(o))), IN=M.map(k=>Math.round(monthIncome(k).total)), si=M.indexOf(mk);
-  const catSum={}; TOT.forEach(o=>Object.entries(o).forEach(([k,v])=>{ if(v>0) catSum[k]=(catSum[k]||0)+v; }));
+  const TOTm=monthTotals(mk), exp=sumObj(TOTm), inc=monthIncome(mk).total, inv=monthInv(mk), co=carryOut(mk), solde=inc-exp-inv-co;
+  const catSum={}; expMonths(cur).concat(mk).forEach(k=>Object.entries(monthTotals(k)).forEach(([c2,v])=>{ if(v>0) catSum[c2]=(catSum[c2]||0)+v; }));
   const allCats=Object.keys(catSum).sort((a,b)=>catSum[b]-catSum[a]); if(bdCat&&!allCats.includes(bdCat)) bdCat='';
   const PC=CAT_COLORS(), colOf=k=>{ const i=allCats.indexOf(k); return i>=0&&i<8?PC[i]:`hsl(${(i*53+20)%360} 55% 55%)`; };
   const cap=x=>x.charAt(0).toUpperCase()+x.slice(1), L=cap(monthName(mk,true));
@@ -1340,27 +1383,11 @@ function budgetDash(m,c){
   const ch=document.createElement('div'); ch.className='chips'; ch.style.cssText='margin:0 0 10px;padding:2px 0';
   ['',...allCats].forEach(k=>{ const b=document.createElement('button'); b.textContent=k||'Toutes'; b.style.setProperty('--tc',k?colOf(k):'var(--accent)'); if(k===bdCat) b.className='on'; b.onclick=()=>{ bdCat=k; render(); }; ch.appendChild(b); });
   w.appendChild(ch); setTimeout(()=>{ const on=ch.querySelector('.on'); if(on) ch.scrollLeft=Math.max(0,on.offsetLeft-ch.offsetLeft-40); },0);
-  const [bx,cv]=chartBox(); bx.style.height='190px'; w.appendChild(bx);
-  const exp=EX[si]||0, inc=IN[si]||0, inv=monthInv(mk), co=carryOut(mk), solde=inc-exp-inv-co;
-  if(bdCat){ const V=TOT.map(o=>Math.round(o[bdCat]||0)), done=V.slice(0,-1), avg=done.length?done.reduce((a,b)=>a+b,0)/done.length:V[0]||0, v=V[si]||0;
-    w.insertAdjacentHTML('beforeend',`<p class="note" style="margin:4px 0 6px">Trait plein : ${esc(bdCat)} chaque mois · pointillés : moyenne des mois terminés. Touche un point pour changer de mois.</p>
-      <div class="kv"><span>${esc(bdCat)} en ${esc(monthName(mk,true))}</span><b>${money(v)}</b></div><div class="kv"><span>Part des dépenses du mois</span><b>${exp?fmt(v/exp*100,1):'0'} %</b></div><div class="kv"><span>Moyenne / mois</span><b>${money(avg)}</b></div>`);
-    const col=colOf(bdCat);
-    setTimeout(()=>chart(cv,{type:'line',data:{labels:M.map(k=>monthName(k)),datasets:[
-        {label:bdCat,data:V,borderColor:col,backgroundColor:col+'22',fill:true,tension:.3,borderWidth:2,pointRadius:V.map((_,i)=>i===si?6:3),pointBackgroundColor:V.map((_,i)=>i===si?col:css('--card')),pointBorderColor:col},
-        {label:'Moyenne',data:M.map(()=>Math.round(avg)),borderColor:col,borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false}]},
-      options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ bdMk=M[el[0].index]; render(); } },plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v,0)}}}}}),0); }
-  else { const comp=EX.slice(0,-1).filter(v=>v>0), avg=comp.length?comp.reduce((a,b)=>a+b,0)/comp.length:0;
-    w.insertAdjacentHTML('beforeend',`<p class="note" style="margin:4px 0 6px">Barres : dépenses · trait : revenus. Touche une barre pour voir ce mois.</p>
-      <div class="kv"><span>Revenus</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses</span><b>${money(exp)}</b></div>${inv?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(inv)}</b></div>`:''}${co?`<div class="kv"><span>Reporté sur ${esc(monthName(shiftMonth(mk,1),true))}</span><b>${money(co)}</b></div>`:''}
-      <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>${comp.length?`<div class="kv"><span>Dépenses moyennes / mois</span><b>${money(avg)}</b></div>`:''}`);
-    const red=css('--c5');
-    setTimeout(()=>chart(cv,{type:'bar',data:{labels:M.map(k=>monthName(k)),datasets:[
-        {type:'line',label:'Revenus',data:IN,borderColor:css('--c2'),borderWidth:2,pointRadius:IN.map((_,i)=>i===si?4:0),pointBackgroundColor:css('--c2'),tension:.25,fill:false},
-        {label:'Dépenses',data:EX,backgroundColor:EX.map((_,i)=>i===si?red:red+'55'),borderRadius:6,maxBarThickness:22}]},
-      options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ bdMk=M[el[0].index]; render(); } },plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v%1000?1:0)+'k'}}}}}),0); }
+  expCurve(w,{mk,cat:bdCat,col:bdCat?colOf(bdCat):css('--c5'),showInc:true,onSel:k=>{ bdMk=k; render(); }});
+  w.insertAdjacentHTML('beforeend',`<h3 class="sub">${esc(L)}</h3><div class="kv"><span>Revenus</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses</span><b>${money(exp)}</b></div>${bdCat?`<div class="kv"><span>dont ${esc(bdCat)}</span><b>${money(TOTm[bdCat]||0)} · ${exp?fmt((TOTm[bdCat]||0)/exp*100,1):'0'} %</b></div>`:''}${inv?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(inv)}</b></div>`:''}${co?`<div class="kv"><span>Reporté sur ${esc(monthName(shiftMonth(mk,1),true))}</span><b>${money(co)}</b></div>`:''}
+    <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>`);
   // Répartition du total des dépenses du mois choisi
-  const parts=Object.entries(TOT[si]||{}).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const parts=Object.entries(TOTm).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
   if(parts.length){ w.insertAdjacentHTML('beforeend',`<h3 class="sub">Total des dépenses de ${esc(monthName(mk,true))}</h3>`);
     const rw=document.createElement('div'); rw.className='repw';
     const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.height='140px'; bx2.style.width='140px'; bx2.style.flex='none';
@@ -1406,15 +1433,14 @@ function budgetExpenses(m,c){
 function catSheet(cat){
   if(cat==='Impôts') return taxSheet();
   const c=calc(); const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
-  const cm=curMk(); let ms=[]; for(let i=12;i>=1;i--) ms.push(shiftMonth(cm,-i));
+  const cm=curMk(); let ms=[]; for(let i=12;i>=0;i--) ms.push(shiftMonth(cm,-i));
   let vals=ms.map(mk=>Math.round(monthTotals(mk,{cat})[cat]||0)); const f0=vals.findIndex(v=>v>0); if(f0>0){ ms=ms.slice(f0); vals=vals.slice(f0); }
-  const avg=f0>=0?vals.reduce((a,b)=>a+b,0)/vals.length:0, last=vals[vals.length-1]||0, cur=Math.round(monthTotals(cm,{cat})[cat]||0);
+  const dn=vals.slice(0,-1), avg=dn.length?dn.reduce((a,b)=>a+b,0)/dn.length:(vals[0]||0), last=vals.length>1?vals[vals.length-2]:0, cur=Math.round(monthTotals(cm,{cat})[cat]||0);
   let draft=D.expenses.map((e,i)=>({...e,_i:i})).filter(e=>(e.category||'Autre')===cat); let editing=false, dirty=false;
   const tx=[...D.tx.map((t,i)=>({...t,i,k:'tx'})),...D.extra.map((t,i)=>({...t,i,k:'ex'}))].filter(t=>(t.category||'Autre')===cat).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
   body.innerHTML=`<div class="shh"><h2>${esc(cat)}</h2><button class="x" aria-label="Fermer">×</button></div>
     <div class="sitg"><div><small>Moyenne / mois</small><b>${money(avg)}</b></div><div><small>${monthName(shiftMonth(cm,-1))}</small><b>${money(last)}</b>${avg?pill((last/avg-1)*100):''}</div><div><small>Ce mois</small><b>${money(cur)}</b></div></div>
-    <div class="chart" style="height:200px;margin-top:10px"><canvas id="ctCv"></canvas></div>
-    <p class="note" style="margin:4px 0 0">Trait plein : dépenses réelles · pointillés : moyenne (mois terminés).</p>
+    <div id="ctCurve" style="margin-top:10px"></div>
     <div class="sh2"><h3 class="sub" style="margin:0">Charges fixes</h3><button class="link" id="fxEd">Modifier</button></div><div id="fxBox"></div>
     <h3 class="sub">Dernières dépenses</h3><div id="ctTx"></div>
     <button class="btn" id="ctOk" style="width:100%;margin-top:16px">Valider</button>`;
@@ -1442,11 +1468,7 @@ function catSheet(cat){
     closeSheet(); };
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
   if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
-  const col=css('--c5');
-  sheetChart=new Chart($('#ctCv'),{type:'line',data:{labels:ms.map(mk=>monthName(mk)),datasets:[
-      {label:cat,data:vals,borderColor:col,backgroundColor:col+'22',fill:true,tension:.3,pointRadius:3,borderWidth:2.5},
-      {label:'Moyenne',data:ms.map(()=>Math.round(avg)),borderColor:css('--muted'),borderDash:[6,5],borderWidth:1.5,pointRadius:0,fill:false}]},
-    options:{maintainAspectRatio:false,animation:{duration:350},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v,0)}}}}});
+  expCurve($('#ctCurve'),{mk:cm,cat,col:css('--c5'),sheet:true});
 }
 function taxSheet(){
   if(!D.taxes.length) D.taxes.push({year:new Date().getFullYear(),due:0,dueE:0,dueF:0,payments:[]});
@@ -2228,7 +2250,7 @@ function budgetStatsSheet(){
   const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
   const build=()=>{
     if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
-    const cm=ym(today()), cy=+cm.slice(0,4);
+    const cm=curMk(), cy=+cm.slice(0,4);
     const yrsData=[...new Set([...D.tx,...D.extra].map(t=>+String(t.date||'').slice(0,4)).filter(Boolean).concat([cy]))].sort((a,b)=>b-a);
     bsYears=bsYears.filter(y=>yrsData.includes(y)); if(!bsYears.length&&!bsPer) bsPer='12';
     // séries de mois
@@ -2415,7 +2437,7 @@ function kpiSheet(id){
     ${k.lines.map(([a,b])=>`<div class="kv"><span class="kl">${a}</span><b>${b}</b></div>`).join('')}`;
   body.querySelector('.x').onclick=closeSheet;
   if(k.chart){ const box=document.createElement('div'); box.className='chart'; box.style.height='200px'; box.style.marginTop='12px'; const cv=document.createElement('canvas'); box.appendChild(cv); body.appendChild(box);
-    const cm=ym(today()), ms=[]; for(let i=12;i>=1;i--) ms.push(shiftMonth(cm,-i));
+    const cm=curMk(), ms=[]; for(let i=11;i>=0;i--) ms.push(shiftMonth(cm,-i));
     if(k.chart==='spend'||k.chart==='rate'){ const tot=ms.map(mk=>sumObj(monthTotals(mk)));
       const data=k.chart==='spend'?tot.map(Math.round):tot.map(t=>c.income?Math.round((1-t/c.income)*1000)/10:0), av=data.reduce((a,b)=>a+b,0)/data.length;
       const col=css(k.chart==='spend'?'--c5':'--c2');
