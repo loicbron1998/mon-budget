@@ -472,6 +472,13 @@ html,body{overscroll-behavior-y:contain}
 .tipday .tip{background:var(--card)}
 .cshead .cbadge svg{width:22px;height:22px;stroke:#fff}
 #tipsBtn{color:#e08a14}
+.cfrm{display:flex;flex-direction:column;gap:8px;margin-bottom:6px}
+.cfl{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--chip);border-radius:14px;padding:8px 10px 8px 14px}
+.cfl>span{font-size:14px;font-weight:600;flex:1;min-width:0}.cfl>span small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.cin{display:flex;align-items:center;background:var(--card);border-radius:10px;padding:0 10px;width:132px;flex:none;box-sizing:border-box}.cin input{border:0;background:transparent;width:100%;min-width:0;text-align:right;font:inherit;font-weight:700;font-size:15px;padding:9px 0;color:inherit;outline:none}.cin em{font-style:normal;color:var(--muted);font-size:11.5px;margin-left:6px;white-space:nowrap}
+.cfl .seg{flex:none;margin:0}
+.cres .kv .kl small{display:block}
+.cbadge svg{stroke:#fff}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -616,7 +623,7 @@ const today=()=>new Date().toISOString().slice(0,10);
 function holdingsNow(){ const h=[];
   D.savings.forEach(r=>h.push({key:'Épargne:'+r.name,cls:'savings',name:r.name,v:+r.balance||0}));
   D.etfs.forEach(r=>h.push({key:'ETF:'+r.name,cls:'etf',name:r.name,v:toBase((+r.qty||0)*(+r.price||0),r.currency)}));
-  D.pillar3.forEach(r=>h.push({key:'3e pilier:'+r.provider,cls:'p3',name:r.provider,v:+r.balance||0}));
+  D.pillar3.forEach(r=>h.push({key:'3e pilier:'+r.provider,cls:'p3',name:r.provider,v:p3Val(r)}));
   D.cryptos.forEach(r=>h.push({key:'Crypto:'+r.name,cls:'crypto',name:r.name,v:(+r.qty||0)*(+r.price||0)}));
   return h; }
 function snapshotToday(){ if(typeof calc!=='function') return; const c=calc(), d=today();
@@ -903,7 +910,7 @@ function calc(){
   const savings=D.savings.reduce((a,r)=>a+(+r.balance||0),0);
   const etfVal=D.etfs.reduce((a,r)=>a+toBase((+r.qty||0)*(+r.price||0),r.currency),0);
   const etfCost=D.etfs.reduce((a,r)=>a+toBase((+r.qty||0)*(+r.buyPrice||0),r.currency),0);
-  const p3=D.pillar3.reduce((a,r)=>a+(+r.balance||0),0);
+  const p3=D.pillar3.reduce((a,r)=>a+p3Val(r),0), p3risk=D.pillar3.reduce((a,r)=>a+(+r.balance||0)-p3Val(r),0);
   const p3ytd=D.pillar3.reduce((a,r)=>a+(+r.ytd||0),0);
   const cryVal=D.cryptos.reduce((a,r)=>a+((+r.qty||0)*(+r.price||0)||(+r.valueInit||0)),0);
   const cryCost=+D.cryDeposited>0?+D.cryDeposited:D.cryptos.reduce((a,r)=>a+(+r.qty||0)*(+r.buyPrice||0),0);
@@ -917,61 +924,78 @@ function calc(){
   const annualExp=monthlyExp*12+extraYear;
   const fireNumber=annualExp*25;
   const invested=etfVal+p3+cryVal+savings+potCry+potEtf;
-  return {potCry,potEtf,incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
+  return {p3risk,potCry,potEtf,incYear,varAvg,taxDue,taxPaid,plansBy,plansTotal,free:monthlySurplus-plansTotal,income,monthlyExp,extraYear,savings,etfVal,etfCost,p3,p3ytd,cryVal,cryCost,other,debt,gross,net,monthlySurplus,savingsRate,annualExp,fireNumber,invested,
     emergencyMonths:monthlyExp?savings/monthlyExp:0};
 }
 function taxYear(y){ const t=D.taxes.find(t=>+t.year===+y); if(t){ if(t.dueE==null){ t.dueE=+t.due||0; t.dueF=0; } t.payments.forEach(p=>{ if(!p.kind) p.kind='État'; }); } return t; }
 const TAXK=['État','Fédéral']; let taxK='all';
-/* Rendements de référence, tirés de l'historique des marchés (estimations prudentes, pas des promesses) */
+/* Hypothèses de marché (en francs, à long terme) : rendement annuel médian g (%), volatilité annuelle vol (%), lien avec le marché actions rho.
+   Les scénarios ne prolongent pas un taux fixe : ils viennent de 1 500 simulations (fourchette qui se resserre avec la durée). */
 const PROFILES={
-  us:{label:'Actions USA (S&P 500)',hist:'≈ 10 %/an en dollars depuis les années 1950, ≈ 12 %/an sur les 10 dernières années',p:2.5,m:6.5,f:9},
-  world:{label:'Actions monde',hist:'≈ 8 %/an en dollars depuis 1970, un peu moins en francs',p:2,m:5.5,f:8},
-  semis:{label:'Semi-conducteurs',hist:'≈ 20-25 %/an sur 10 ans, mais chutes de 40-50 % fréquentes',p:-1,m:7,f:13},
-  tech:{label:'Technologie',hist:'≈ 15-18 %/an sur 10 ans, très volatil',p:1,m:7,f:11},
-  ch:{label:'Actions suisses',hist:'≈ 7 %/an depuis 1990',p:2,m:5,f:7},
-  stock:{label:'Action individuelle',hist:'très variable selon l\'entreprise',p:-3,m:5,f:11},
-  bonds:{label:'Obligations',hist:'≈ 2-3 %/an en francs',p:0.5,m:1.5,f:3},
-  btc:{label:'Bitcoin',hist:'> 50 %/an sur 10 ans, mais chutes de 70-80 % plusieurs fois',p:-10,m:8,f:25},
-  alt:{label:'Autres cryptos',hist:'extrêmement variable, beaucoup ont perdu plus de 90 %',p:-20,m:3,f:25},
-  p3sec:{label:'3a en titres',hist:'≈ 3-5 %/an selon la part d\'actions',p:1,m:3.5,f:5.5},
-  p3acc:{label:'3a compte',hist:'taux bancaires 3a actuels ≈ 0,5-1 %',p:0.3,m:0.6,f:1},
-  p3ins:{label:'3a assurance',hist:'faible taux garanti + participation aux excédents',p:0.3,m:1,f:2},
-  chdiv:{label:'iShares Swiss Dividend ETF (actions suisses à dividendes)',hist:'≈ 6-7 %/an dividendes compris depuis 2014 ; actions suisses ≈ 7 %/an depuis 1990',p:1.5,m:4.5,f:7},
-  rfyield:{label:'Raiffeisen Futura II Systematic Invest Yield (≈ 25 % d\'actions)',hist:'fonds de prévoyance prudent, surtout obligations',p:0,m:2,f:3.5},
-  rfbal:{label:'Raiffeisen Futura II Systematic Invest Balanced (≈ 45 % d\'actions)',hist:'fonds de prévoyance équilibré',p:0.5,m:3,f:4.5},
-  rfgrowth:{label:'Raiffeisen Futura II Systematic Invest Growth (≈ 65 % d\'actions)',hist:'fonds de prévoyance dynamique',p:1,m:4,f:6},
-  rfeq:{label:'Raiffeisen Futura II Systematic Invest Equity (≈ 95 % d\'actions)',hist:'fonds de prévoyance 100 % actions, plus volatil',p:1.5,m:5,f:7.5}
+  us:{label:'Actions USA (S&P 500)',hist:'≈ 10 %/an en dollars depuis 1950, mais le dollar perd ≈ 1-2 %/an face au franc à long terme ; chutes de 35-50 % possibles',g:5,vol:16,rho:.9},
+  world:{label:'Actions monde',hist:'≈ 8 %/an en dollars depuis 1970, ≈ 5-6 % en francs',g:4.5,vol:15,rho:.95},
+  semis:{label:'Semi-conducteurs',hist:'≈ 20 %/an sur 10 ans, mais chutes de 40-60 % fréquentes',g:5.5,vol:32,rho:.8},
+  tech:{label:'Technologie',hist:'≈ 15 %/an sur 10 ans, très volatil',g:5.5,vol:24,rho:.85},
+  ch:{label:'Actions suisses',hist:'≈ 7 %/an depuis 1990',g:4.5,vol:14,rho:.85},
+  stock:{label:'Action individuelle',hist:'très variable selon l\'entreprise',g:4,vol:30,rho:.6},
+  bonds:{label:'Obligations',hist:'≈ 1-3 %/an en francs',g:1,vol:5,rho:.2},
+  btc:{label:'Bitcoin',hist:'très forte hausse sur 10 ans, mais chutes de 70-80 % à plusieurs reprises',g:4,vol:60,rho:.45},
+  alt:{label:'Autres cryptos',hist:'extrêmement variable, beaucoup ont perdu plus de 90 %',g:-2,vol:80,rho:.45},
+  p3sec:{label:'3a en titres',hist:'≈ 3-5 %/an selon la part d\'actions',g:2.5,vol:8,rho:.8},
+  p3acc:{label:'3a compte',hist:'taux bancaires 3a actuels ≈ 0,5-1 %',g:.5,vol:0,rho:0},
+  p3ins:{label:'3a assurance',hist:'faible taux garanti + participation aux excédents',g:.8,vol:1,rho:0},
+  chdiv:{label:'iShares Swiss Dividend ETF (actions suisses à dividendes)',hist:'≈ 6-7 %/an dividendes compris depuis 2014',g:4.5,vol:14,rho:.85},
+  rfyield:{label:'Raiffeisen Futura II Systematic Invest Yield (≈ 25 % d\'actions)',hist:'fonds de prévoyance prudent, surtout obligations',g:1.8,vol:5,rho:.7},
+  rfbal:{label:'Raiffeisen Futura II Systematic Invest Balanced (≈ 45 % d\'actions)',hist:'fonds de prévoyance équilibré',g:2.8,vol:8,rho:.85},
+  rfgrowth:{label:'Raiffeisen Futura II Systematic Invest Growth (≈ 65 % d\'actions)',hist:'fonds de prévoyance dynamique',g:3.5,vol:11,rho:.9},
+  rfeq:{label:'Raiffeisen Futura II Systematic Invest Equity (≈ 95 % d\'actions)',hist:'fonds de prévoyance 100 % actions, plus volatil',g:4.5,vol:14,rho:.95}
 };
 const P3_FUNDS=[['','Automatique (selon le type)'],['p3acc','Compte 3a (intérêt)'],['p3ins','Assurance (taux garanti)'],['chdiv','iShares Swiss Dividend ETF (CH)'],['rfyield','Raiffeisen Futura II Systematic Invest Yield'],['rfbal','Raiffeisen Futura II Systematic Invest Balanced'],['rfgrowth','Raiffeisen Futura II Systematic Invest Growth'],['rfeq','Raiffeisen Futura II Systematic Invest Equity'],['ch','Autre fonds actions suisses'],['world','Autre fonds actions monde'],['p3sec','Autre 3a en titres (mixte)']];
-const SCEN={p:'Prudent',m:'Médian',f:'Favorable'};
 function profileOf(kind,r){
   if(r.profile&&PROFILES[r.profile]) return r.profile;
   const n=(r.name||r.provider||'')+' '+(r.symbol||'');
-  if(kind==='ETF'){ if(/semi|chip|soxx/i.test(n))return'semis'; if(/s&p|500|vuaa|cspx/i.test(n))return'us'; if(/nasdaq|tech|qqq/i.test(n))return'tech'; if(/spi|smi|swiss|suisse|ch[a-z]*spi/i.test(n))return'ch'; if(/bond|oblig|aggregate/i.test(n))return'bonds'; if(r.type&&/stock/i.test(r.type))return'stock'; return'world'; }
+  if(kind==='ETF'){ if(/semi|chip|soxx/i.test(n))return'semis'; if(/s&p|500|vuaa|cspx/i.test(n))return'us'; if(/nasdaq|tech|qqq/i.test(n))return'tech'; if(/spi|smi|swiss|suisse|ch[a-z]*spi/i.test(n))return'ch'; if(/bond|oblig|aggregate/i.test(n))return'bonds'; if((r.type&&/stock/i.test(r.type))||/\(action\)|\baction\b/i.test(r.name||''))return'stock'; return'world'; }
   if(kind==='Crypto') return /bitcoin|btc/i.test(n)?'btc':'alt';
   if(kind==='3e pilier') return /assurance/.test(r.type)?'p3ins':/titres/.test(r.type)?'p3sec':'p3acc';
   return 'world';
 }
 function planFor(kind,ref){ return D.plans.filter(p=>p.kind===kind&&p.ref===ref&&p.active!==false).reduce((a,p)=>a+(+p.amount||0),0); }
-function projection(c,years,scen){
-  scen=scen||'m'; years=years||10; const s=D.settings, infl=(+s.inflation||1)/100, y0=new Date().getFullYear();
-  const items=[];
-  D.etfs.forEach(r=>{ const pr=profileOf('ETF',r); items.push({cls:'etf',v:toBase(r.qty*r.price,r.currency),r:PROFILES[pr][scen]/100,add:planFor('ETF',r.name)*12}); });
-  D.cryptos.forEach(r=>{ const pr=profileOf('Crypto',r); items.push({cls:'cry',v:r.qty*r.price,r:PROFILES[pr][scen]/100,add:planFor('Crypto',r.name)*12}); });
-  const p3cap=+s.p3Cap||0; D.pillar3.forEach(r=>{ const pr=profileOf('3e pilier',r); items.push({cls:'p3',v:+r.balance||0,r:PROFILES[pr][scen]/100,add:planFor('3e pilier',r.provider)*12,cap:true}); });
-  const p3add=items.filter(i=>i.cls==='p3').reduce((a,i)=>a+i.add,0); if(p3add>p3cap) items.filter(i=>i.cls==='p3').forEach(i=>i.add*=p3cap/p3add);
-  D.savings.forEach((r,i)=>{ items.push({cls:'sav',v:+r.balance||0,r:(+r.rate||0)/100*(scen==='p'?.5:1),add:planFor('Épargne',r.name)*12+(i===0?Math.max(0,c.free*12):0)}); });
-  const other=c.other-c.debt, rows=[]; let fireYear=null;
-  for(let y=0;y<=years;y++){
-    const by={etf:0,cry:0,p3:0,sav:0}; items.forEach(i=>by[i.cls]+=i.v);
-    const total=by.etf+by.cry+by.p3+by.sav+other;
-    rows.push({y:y0+y,...by,other,total,real:total/Math.pow(1+infl,y)});
-    if(fireYear===null&&(by.etf+by.cry+by.sav)>=c.fireNumber) fireYear=y0+y;
-    items.forEach(i=>{ i.v=i.v*(1+i.r)+i.add*(1+i.r/2); });
-  }
-  const invested=items.reduce((a,i)=>a+i.add,0);
-  return {rows,fireYear,invested};
-}
+const SCEN={p:'Prudent',m:'Médian',f:'Favorable'}, SCEN_Q={p:.2,m:.5,f:.8};
+function p3Risk(r){ return /assurance/.test(r.type||'')?Math.min(100,Math.max(0,+r.riskPct||0)):0; }
+function p3Val(r){ return (+r.balance||0)*(1-p3Risk(r)/100); }
+function rangeFor(pf,H){ const g=Math.log(1+pf.g/100), s=pf.vol/100/Math.sqrt(Math.max(1,H)); return [Math.exp(g-0.8416*s)-1,Math.exp(g+0.8416*s)-1]; }
+let _projCache={k:'',v:null};
+function projectionMC(c,years,crash){
+  const k=JSON.stringify([years,crash,D.etfs,D.cryptos,D.pillar3,D.savings,D.plans,D.settings.p3Cap,D.settings.inflation,Math.round(c.free),Math.round(c.fireNumber)]);
+  if(_projCache.k===k) return _projCache.v;
+  const s=D.settings, infl=(+s.inflation||1)/100, y0=new Date().getFullYear(), items=[];
+  const add=(cls,v,pf,a)=>items.push({cls,v0:v,g:Math.log(1+pf.g/100),vol:pf.vol/100,rho:pf.rho,add:a});
+  D.etfs.forEach(r=>add('etf',toBase(r.qty*r.price,r.currency),PROFILES[profileOf('ETF',r)],planFor('ETF',r.name)*12));
+  D.cryptos.forEach(r=>add('cry',r.qty*r.price||+r.valueInit||0,PROFILES[profileOf('Crypto',r)],planFor('Crypto',r.name)*12));
+  const p3cap=+s.p3Cap||0, p3i=[];
+  D.pillar3.forEach(r=>{ add('p3',p3Val(r),PROFILES[profileOf('3e pilier',r)],planFor('3e pilier',r.provider)*12); const it=items[items.length-1]; it.risk=p3Risk(r)/100; p3i.push(it); });
+  const p3add=p3i.reduce((a,i)=>a+i.add,0); if(p3cap&&p3add>p3cap) p3i.forEach(i=>i.add*=p3cap/p3add);
+  const p3gross=p3i.reduce((a,i)=>a+i.add,0); p3i.forEach(i=>i.add*=1-(i.risk||0)); // la part risque ne s'épargne pas
+  D.savings.forEach((r,i)=>items.push({cls:'sav',v0:+r.balance||0,g:Math.log(1+(+r.rate||0)/100),vol:0,rho:0,add:planFor('Épargne',r.name)*12+(i===0?Math.max(0,c.free*12):0)}));
+  ['ETF','Crypto'].forEach(kd=>{ const pv=kd==='ETF'?c.potEtf:c.potCry; if(pv>0) items.push({cls:'sav',v0:pv,g:0,vol:0,rho:0,add:0}); });
+  const other=c.other-c.debt, N=1500, Y=years, CL=['etf','cry','p3','sav'];
+  let seed=12345; const rnd=()=>{ seed=(seed*1664525+1013904223)>>>0; return (seed+.5)/4294967296; };
+  const gauss=()=>{ const u=rnd(), v=rnd(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); };
+  const paths=[...Array(Y+1)].map(()=>new Float64Array(N*5)); // etf,cry,p3,sav,total
+  for(let n=0;n<N;n++){ const val=items.map(i=>i.v0);
+    for(let y=0;y<=Y;y++){ const o=paths[y], b=n*5; let t=other; o[b]=o[b+1]=o[b+2]=o[b+3]=0;
+      items.forEach((it,j)=>{ o[b+CL.indexOf(it.cls)]+=val[j]; t+=val[j]; }); o[b+4]=t;
+      if(y===Y) break; const zm=gauss();
+      items.forEach((it,j)=>{ let r; if(crash&&y===0&&it.vol>0) r=Math.max(-.75,-2*it.vol*it.rho); else r=Math.exp(it.g+it.vol*(it.rho*zm+Math.sqrt(1-it.rho*it.rho)*gauss()))-1;
+        val[j]=val[j]*(1+r)+it.add*(1+r/2); }); } }
+  const out={p:{rows:[]},m:{rows:[]},f:{rows:[]}};
+  for(let y=0;y<=Y;y++){ const o=paths[y], idx=[...Array(N).keys()].sort((a,b)=>o[a*5+4]-o[b*5+4]);
+    Object.entries(SCEN_Q).forEach(([sk,q])=>{ const c0=Math.round(q*(N-1)), w=Math.max(1,Math.round(N*.02)), sel=idx.slice(Math.max(0,c0-w),Math.min(N,c0+w+1)), avg=k2=>sel.reduce((a,i)=>a+o[i*5+k2],0)/sel.length;
+      const row={y:y0+y,etf:avg(0),cry:avg(1),p3:avg(2),sav:avg(3),other,total:o[idx[c0]*5+4]}; row.real=row.total/Math.pow(1+infl,y); out[sk].rows.push(row); }); }
+  const invested=items.reduce((a,i)=>a+i.add,0)+(p3gross-p3i.reduce((a,i)=>a+i.add,0));
+  Object.values(out).forEach(P=>{ P.invested=invested; P.riskPaid=p3gross-p3i.reduce((a,i)=>a+i.add,0); P.fireYear=(P.rows.find(r=>r.etf+r.cry+r.sav>=c.fireNumber)||{}).y||null; });
+  _projCache={k,v:out}; return out; }
+function projection(c,years,scen){ return projectionMC(c,years||10,false)[scen||'m']; }
 
 /* ============ Tableaux éditables ============ */
 function table(listKey, cols, opts={}){
@@ -1034,7 +1058,7 @@ const I={
   key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9m-3 3l3 3m-6 0l2 2"/>',
   paste:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h4"/>',
   eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
-  bulb:'<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+  car:'<path d="M5 17h14M6 17v2M18 17v2"/><path d="M3 13l2-6a2 2 0 0 1 2-1.4h10A2 2 0 0 1 19 7l2 6v4H3z"/><circle cx="7.5" cy="14" r="1"/><circle cx="16.5" cy="14" r="1"/>',bulb:'<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',eyeoff:'<path d="M3 3l18 18"/><path d="M10.6 5.1A10.8 10.8 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.5-.6 4.9-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
   lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   refresh:'<path d="M21 12a9 9 0 1 1-2.6-6.4"/><path d="M21 3v6h-6"/>',
   piggy:'<path d="M5 11a7 6 0 0 1 13-2h2v4l-2 1-1 3h-3v-2h-4v2H7l-1-3a5 5 0 0 1-1-3z"/><circle cx="15" cy="10" r=".8"/>',
@@ -1098,7 +1122,7 @@ function renderNav(){
     const act=k===current||(k==='wealth'&&current==='explore'); if(act) b.className='active';
     b.onclick=()=>goto(k); n.appendChild(b); }
 }
-function render(){ if(!D._v9hist&&!D.isDemo){ D._v9hist=true; try{ rebuildHistoryFromPrices(); }catch(e){} } charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
+function render(){ if(!D._v10hist&&!D.isDemo){ D._v10hist=true; try{ rebuildHistoryFromPrices(); }catch(e){} } charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='home'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>budgetChooser();
   const f2=$('#fab2'); f2.classList.toggle('hidden',!on); f2.classList.remove('solo'); f2.setAttribute('aria-label','Prendre un ticket en photo'); f2.title='Ticket en photo';
@@ -1384,7 +1408,13 @@ function wP3(m,c){
   m.insertAdjacentHTML('beforeend',sumCard('--c3','shield','3e pilier',money(c.p3),`Économie d'impôt estimée ${money(c.p3ytd*0.25)} cette année <span class="hyp">taux 25 %</span>${planLine('3e pilier')}`));
   m.appendChild(evoCard('p3',c.p3,'--c3'));
   m.appendChild(section('Plafond 3a '+new Date().getFullYear(),`<div class="rings one">${ring(c.p3ytd,cap,'--c3',fmt(cap?c.p3ytd/cap*100:0,0)+'%','Versé '+money(c.p3ytd),'reste '+money(Math.max(0,cap-c.p3ytd)))}</div><p class="note">Plafond ${money(cap)} pour un salarié affilié LPP <span class="hyp">à vérifier</span>, commun à tous tes comptes 3a.</p>`));
-  m.appendChild(section('Mes comptes',posList(D.pillar3.map((r,i)=>{ const y=yieldOf(r); return {name:r.provider,sub:`Versé au total ${money(y.dep)} · rendement <b class="${y.g>=0?'pos':'neg'}">${y.g>=0?'+':'−'}${money(Math.abs(y.g))}</b><br>${money(r.ytd)} versés cette année`,value:+r.balance,perf:y.p,color:/assurance/.test(r.type)?P[3]:P[2]}; }),'3e pilier')));
+  D.pillar3.forEach((r,i)=>{ if(!/assurance/.test(r.type||'')) return; const rk=p3Risk(r);
+    if(r.riskPct==null){ m.insertAdjacentHTML('beforeend',`<div class="ovw" style="border:1.5px dashed var(--c3)"><div class="ol">${esc(r.provider)}</div><div class="os" style="margin:4px 0 10px">Une partie des primes d'une police 3a finance la couverture décès / invalidité. Cette part n'est pas de l'épargne. Indique son pourcentage pour qu'elle sorte de ton patrimoine.</div><button class="more" data-p3r="${i}" style="width:100%">Indiquer la part risque</button></div>`); m.lastElementChild.querySelector('[data-p3r]').onclick=()=>wealthSheet('3e pilier',i); return; }
+    if(rk>0) m.insertAdjacentHTML('beforeend',`<div class="ovw"><div class="ol">${esc(r.provider)} · police d'assurance</div><div class="ov" style="font-size:24px">${money(p3Val(r))} <span class="spill less">épargne</span></div>
+      <div class="sbar"><i style="width:${100-rk}%;background:var(--c3)"></i><i style="width:${rk}%;background:var(--muted)"></i></div>
+      <div class="slg"><span><em style="background:var(--c3)"></em>Épargne ${fmt(100-rk,0)} % <b>${money(p3Val(r))}</b></span><span><em style="background:var(--muted)"></em>Risque décès / invalidité ${fmt(rk,0)} % <b>${money((+r.balance||0)-p3Val(r))}</b></span></div>
+      <div class="os" style="margin-top:10px">Sur ${money(+r.balance||0)} de primes, ${fmt(rk,0)} % paient l'assurance vie : ce montant n'est pas compté dans ton patrimoine ni dans l'onglet Avenir. La police peut en revanche être mise en gage pour un achat immobilier. Le plafond 3a et la déduction fiscale portent sur la prime entière.</div></div>`); });
+  m.appendChild(section('Mes comptes',posList(D.pillar3.map((r,i)=>{ const y=yieldOf(r); return {name:r.provider,sub:`Versé au total ${money(y.dep)} · rendement <b class="${y.g>=0?'pos':'neg'}">${y.g>=0?'+':'−'}${money(Math.abs(y.g))}</b>${p3Risk(r)?` · ${fmt(p3Risk(r),0)} % risque hors patrimoine`:''}<br>${money(r.ytd)} versés cette année`,value:p3Val(r),perf:y.p,color:/assurance/.test(r.type)?P[3]:P[2]}; }),'3e pilier')));
 }
 function wCrypto(m,c){
   const P=CAT_COLORS();
@@ -2729,7 +2759,7 @@ function wealthSheet(kind,idx,opt={}){
       return ({
       'ETF':[{k:'name',label:'Nom de l\'ETF',ph:'Tape un nom ou un symbole (ex. S&P 500, CSPX)',req:true,suggest:suggestEtf},{k:'qty',label:'Nombre de parts',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'currency',label:'Devise de cotation',type:'seg',options:['CHF','USD','EUR'],def:'CHF',rebuildOnChange:true},{k:'symbol',label:'Symbole (pour le cours automatique)',opt:true,ph:'ex. VUAA'},{k:'exchange',label:'Bourse',opt:true,ph:'ex. SIX, LSE'},{k:'buyPrice',label:'Prix d\'achat moyen par part',type:'money',unit:v.currency||'CHF',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',unit:v.currency||'CHF',opt:true,ph:'automatique avec la clé API'},monthly],
       'Crypto':[{k:'name',label:'Nom',ph:'Tape un nom (ex. Sol, Bitcoin)',req:true,suggest:suggestCrypto,hint:v=>v.cgId?'Reliée au cours CoinGecko : '+v.cgId:''},{k:'qty',label:'Quantité',type:'number',opt:true,ph:'vide = juste suivre le cours',show:()=>!opt.fav},{k:'buyPrice',label:'Prix d\'achat moyen',type:'money',opt:true,ph:'pour calculer ton gain'},{k:'since',label:'Détenu depuis le',type:'date',opt:true},{k:'price',label:'Cours actuel',type:'money',opt:true,ph:'automatique avec la clé API'},monthly],
-      '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},{k:'fundL',label:'Placé dans (fonds ou ETF, pour l\'onglet Avenir)',type:'select',options:()=>P3_FUNDS.map(x=>x[1])},monthly],
+      '3e pilier':[{k:'provider',label:'Prestataire',ph:'Banque, assurance…',req:true},{k:'type',label:'Type',type:'seg',options:['3a banque','3a banque (titres)','3a assurance','3b'],def:'3a banque'},{k:'balance',label:'Avoir actuel (ou valeur de rachat)',type:'money',req:true},{k:'ytd',label:'Déjà versé cette année',type:'money',opt:true},...(t==='3e pilier'&&/assurance/.test(v.type||'')?[{k:'riskPct',label:'Part des primes pour le risque décès / invalidité (%)',type:'number',opt:true,ph:'ex. 34'}]:[]),{k:'fundL',label:'Placé dans (fonds ou ETF, pour l\'onglet Avenir)',type:'select',options:()=>P3_FUNDS.map(x=>x[1])},monthly],
       'Épargne':[{k:'name',label:'Nom du compte',ph:'Compte épargne…',req:true},{k:'bank',label:'Banque',opt:true},{k:'balance',label:'Solde',type:'money',req:true},{k:'rate',label:'Taux d\'intérêt (%)',type:'number',opt:true},monthly],
       'Bien':[{k:'name',label:'Nom',ph:'Voiture, appartement…',req:true},{k:'category',label:'Catégorie',opt:true},{k:'value',label:'Valeur estimée',type:'money',req:true}],
       'Dette':[{k:'name',label:'Nom',ph:'Leasing, prêt…',req:true},{k:'value',label:'Montant restant',type:'money',req:true}]
@@ -2740,7 +2770,7 @@ function wealthSheet(kind,idx,opt={}){
       const rec={
         'ETF':()=>({name:v.name,isin:v.isin||'',symbol:v.symbol||'',exchange:v.exchange||'',currency:v.currency||'CHF',holder:v.holder||'App bancaire',qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
         'Crypto':()=>({name:v.name,cgId:v.cgId||(CRYPTO_LIST.find(c=>norm(c[0])===norm(v.name)||norm(c[1])===norm(v.name))||[])[2]||CRYPTO_IDS[String(v.name).toLowerCase().trim()]||String(v.name).toLowerCase().trim().replace(/\s+/g,'-'),qty:num(v.qty),buyPrice:num(v.buyPrice),price:num(v.price)||num(v.buyPrice),since:v.since||'',updated:v.updated||''}),
-        '3e pilier':()=>{ const old=editing?D.pillar3[idx]:{}; const pf=(P3_FUNDS.find(x=>x[1]===v.fundL)||P3_FUNDS[0])[0]; const o={...old,provider:v.provider,type:v.type||'3a banque',balance:num(v.balance),ytd:num(v.ytd)}; if(pf) o.profile=pf; else delete o.profile; return o; },
+        '3e pilier':()=>{ const old=editing?D.pillar3[idx]:{}; const pf=(P3_FUNDS.find(x=>x[1]===v.fundL)||P3_FUNDS[0])[0]; const o={...old,provider:v.provider,type:v.type||'3a banque',balance:num(v.balance),ytd:num(v.ytd)}; if(/assurance/.test(o.type)&&v.riskPct!==undefined&&v.riskPct!=='') o.riskPct=num(v.riskPct); if(!/assurance/.test(o.type)) delete o.riskPct; if(pf) o.profile=pf; else delete o.profile; return o; },
         'Épargne':()=>({name:v.name,bank:v.bank||'',balance:num(v.balance),rate:num(v.rate)}),
         'Bien':()=>({name:v.name,category:v.category||'',value:num(v.value)}),
         'Dette':()=>({name:v.name,value:num(v.value)})}[t]();
@@ -2809,14 +2839,13 @@ async function quote(symbol,exchange){
 
 /* ============ Avenir ============ */
 let horizon=10; try{ const hr=localStorage.getItem(KEY+'.hz'); horizon=hr==='0'?'ret':(+hr||10); }catch(e){}
-let scenSel='m';
+let scenSel='m', crashSim=false; try{ crashSim=localStorage.getItem(KEY+'.crash')==='1'; }catch(e){}
 function viewProjection(m,c){
   const s=D.settings, y0=new Date().getFullYear();
   const age=s.birthYear?y0-s.birthYear:null, toRet=age!=null?Math.max(1,65-age):null;
   const opts=[[5,'5 ans'],[10,'10 ans'],[20,'20 ans'],[30,'30 ans'],['ret',toRet?'Retraite':'Retraite…']];
   const H=horizon==='ret'||horizon===0?(toRet||20):horizon;
-  const P={p:projection(c,H,'p'),m:projection(c,H,'m'),f:projection(c,H,'f')};
-  const end=k=>P[k].rows[P[k].rows.length-1];
+  const P=projectionMC(c,H,crashSim), end=k=>P[k].rows[P[k].rows.length-1];
   const head=document.createElement('div'); head.className='hero purple';
   head.innerHTML=`<div class="hl">Dans combien de temps ?</div>`;
   const hz=document.createElement('div'); hz.className='seg light';
@@ -2826,37 +2855,140 @@ function viewProjection(m,c){
     hz.appendChild(b); });
   head.appendChild(hz);
   head.insertAdjacentHTML('beforeend',`<div class="hs" style="margin-top:12px">En ${y0+H}${toRet&&(horizon==='ret'||horizon===0)?` (tes 65 ans)`:''}, ton patrimoine pourrait valoir</div><div class="hv">${money(end('m').total)}</div>
-    <div class="hs">scénario médian · ${money(end('m').real)} en valeur d'aujourd'hui</div>`);
+    <div class="hs">scénario médian · ${money(end('m').real)} en valeur d'aujourd'hui${crashSim?' · avec krach l\'an prochain':''}</div>`);
   m.appendChild(head);
-  // 3 scénarios
   const sc=document.createElement('div'); sc.className='scen';
-  [['p','--c5','Si les marchés déçoivent'],['m','--c4','Si l\'histoire se répète, avec prudence'],['f','--c2','Si les marchés restent bons']].forEach(([k,col,sub])=>{
+  [['p','--c5','4 chances sur 5 de faire mieux'],['m','--c4','1 chance sur 2'],['f','--c2','1 chance sur 5 de faire mieux']].forEach(([k,col,sub])=>{
     const b=document.createElement('button'); b.className='sc'+(k===scenSel?' on':''); b.style.setProperty('--tc',`var(${col})`);
     b.innerHTML=`<span class="scn">${SCEN[k]}</span><b>${money(end(k).total)}</b><small>${sub}</small>`; b.onclick=()=>{scenSel=k;render();}; sc.appendChild(b); });
   m.appendChild(sc);
-  // graphique en éventail
-  const [b,cv]=chartBox(); b.style.height='260px'; m.appendChild(section('Trajectoire',b));
+  const kr=document.createElement('div');
+  kr.innerHTML=`<label class="kv" style="cursor:pointer"><span class="kl">Simuler un krach l'an prochain<small>actions ≈ −30 %, semi-conducteurs ≈ −50 %, cryptos ≈ −55 %, puis marchés normaux</small></span><input type="checkbox" ${crashSim?'checked':''} style="width:22px;height:22px;accent-color:var(--accent)"></label>`;
+  kr.querySelector('input').onchange=e=>{ crashSim=e.target.checked; try{localStorage.setItem(KEY+'.crash',crashSim?'1':'0')}catch(x){} render(); };
+  const [b,cv]=chartBox(); b.style.height='260px'; const tw=document.createElement('div'); tw.append(kr,b); m.appendChild(section('Trajectoire',tw));
   const lab=P.m.rows.map(r=>r.y), k=n=>P[n].rows.map(r=>Math.round(r.total));
   setTimeout(()=>chart(cv,{type:'line',data:{labels:lab,datasets:[
     {label:'Favorable',data:k('f'),borderColor:css('--c2'),backgroundColor:css('--c2')+'22',fill:'+2',pointRadius:0,borderWidth:1.5,tension:.3},
     {label:'Médian',data:k('m'),borderColor:css('--c4'),pointRadius:0,borderWidth:3,tension:.3},
     {label:'Prudent',data:k('p'),borderColor:css('--c5'),pointRadius:0,borderWidth:1.5,tension:.3},
-    {label:'Sans aucun rendement',data:P.m.rows.map((r,i)=>Math.round(P.m.rows[0].total+P.m.invested*i)),borderColor:css('--muted'),borderDash:[4,4],pointRadius:0,borderWidth:1.5}]},
+    {label:'Sans aucun rendement',data:P.m.rows.map((r,i)=>Math.round(P.m.rows[0].total+(P.m.invested-P.m.riskPaid)*i)),borderColor:css('--muted'),borderDash:[4,4],pointRadius:0,borderWidth:1.5}]},
     options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,boxHeight:10}},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:6}},y:{ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,0)+'k'}}}}}),0);
-  // composition finale (scénario choisi)
   const e=end(scenSel), cols=CLASSES.map(x=>css(x.color));
   m.appendChild(donutCard(`Composition en ${y0+H} (${SCEN[scenSel].toLowerCase()})`,[{label:'Épargne',value:e.sav,color:cols[0]},{label:'ETF',value:e.etf,color:cols[1]},{label:'3e pilier',value:e.p3,color:cols[2]},{label:'Crypto',value:e.cry,color:cols[3]},{label:'Biens (net)',value:e.other,color:cols[4]}],money(e.total),'total'));
-  // gains
-  const put=P[scenSel].invested*H, start=P[scenSel].rows[0].total, gain=e.total-start-put;
+  const put=(P[scenSel].invested-P[scenSel].riskPaid)*H, start=P[scenSel].rows[0].total, gain=e.total-start-put;
   m.appendChild(section('D\'où vient l\'argent',`<div class="kv"><span class="sd" style="background:var(--c8)"></span><span class="kl">Aujourd'hui</span><b>${money(start)}</b></div>
-    <div class="kv"><span class="sd" style="background:var(--c1)"></span><span class="kl">Tes versements sur ${H} ans<small>${money(P[scenSel].invested/12)} par mois</small></span><b>${money(put)}</b></div>
+    <div class="kv"><span class="sd" style="background:var(--c1)"></span><span class="kl">Tes versements sur ${H} ans<small>${money(P[scenSel].invested/12)} par mois${P[scenSel].riskPaid?` · dont ${money(P[scenSel].riskPaid/12)} de prime risque 3a, non épargnés`:''}</small></span><b>${money(put)}</b></div>
     <div class="kv"><span class="sd ${gain>=0?'g':'o'}"></span><span class="kl">${gain>=0?'Rendements gagnés':'Pertes de marché'}</span><b class="${gain>=0?'pos':'neg'}">${gain>=0?'+':'−'}${money(Math.abs(gain))}</b></div>
-    <div class="kv"><span class="sd" style="background:var(--c4)"></span><span class="kl">Liberté financière<small>25 × tes dépenses annuelles</small></span><b>${P[scenSel].fireYear||'après '+(y0+H)}</b></div>`));
-  // rendements utilisés
-  const rows=[]; const pushR=(kind,r,name)=>{ const pr=profileOf(kind,r), pf=PROFILES[pr]; rows.push(`<div class="rr"><div class="pn"><b>${esc(name)}</b><small>${pf.label} · historique : ${pf.hist}</small></div><div class="rv"><span class="r-p">${fmt(pf.p,1)}</span><span class="r-m">${fmt(pf.m,1)}</span><span class="r-f">${fmt(pf.f,1)}</span></div></div>`); };
+    <div class="kv"><span class="sd" style="background:var(--c4)"></span><span class="kl">Liberté financière<small>25 × tes dépenses annuelles (médian)</small></span><b>${P.m.fireYear||'après '+(y0+H)}</b></div>`));
+  // projets
+  const pj=document.createElement('div'); pj.className='ctg'; pj.style.margin='0';
+  pj.innerHTML=`<button class="ctile" data-pj="home"><div class="ct"><span class="cbadge" style="background:var(--c1)">${ico('home',18)}</span></div><span class="ca" style="font-size:15px">Achat immobilier</span><small class="note">Fonds propres, hypothèque, capacité selon les règles suisses</small></button>
+    <button class="ctile" data-pj="car"><div class="ct"><span class="cbadge" style="background:var(--c4)">${ico('car',18)}</span></div><span class="ca" style="font-size:15px">Achat d'un véhicule</span><small class="note">Comptant, leasing ou crédit, coût réel par mois et par km</small></button>`;
+  pj.querySelector('[data-pj=home]').onclick=()=>homeCalc(c); pj.querySelector('[data-pj=car]').onclick=()=>carCalc(c);
+  m.appendChild(section('Projets',pj));
+  // hypothèses
+  const rows=[]; const pushR=(kind,r,name)=>{ const pr=profileOf(kind,r), pf=PROFILES[pr], [lo,hi]=rangeFor(pf,H);
+    rows.push(`<div class="rr"><div class="pn"><b>${esc(name)}</b><small>${pf.label} · historique : ${pf.hist}</small></div><div class="rv"><span class="r-p">${fmt(lo*100,1)}</span><span class="r-m">${fmt(pf.g,1)}</span><span class="r-f">${fmt(hi*100,1)}</span></div></div>`); };
   D.etfs.forEach(r=>pushR('ETF',r,r.name)); D.cryptos.forEach(r=>pushR('Crypto',r,r.name)); D.pillar3.forEach(r=>pushR('3e pilier',r,r.provider));
-  m.appendChild(section('Rendements utilisés (% par an)',`<div class="rh"><span></span><span>prudent</span><span>médian</span><span>favorable</span></div>${rows.join('')}
-    <p class="note">Ces taux viennent de l'historique de chaque marché, volontairement arrondis à la baisse : on ne prolonge pas les records des dernières années. L'épargne utilise le taux de chaque compte. Inflation ${fmt(+s.inflation||1,1)} %. Ce n'est pas un conseil en investissement.</p>`));
+  m.appendChild(section(`Rendements moyens par an sur ${H} ans`,`<div class="rh"><span></span><span>prudent</span><span>médian</span><span>favorable</span></div>${rows.join('')}
+    <p class="note">Les scénarios viennent de 1 500 simulations de marché, avec de bonnes et de mauvaises années et des placements qui baissent souvent ensemble. Prudent : 4 chances sur 5 de faire mieux. Favorable : 1 chance sur 5 de faire mieux. Plus la durée est longue, plus la fourchette annuelle se resserre, mais l'écart en francs grandit. Rendements en francs, après la baisse historique du dollar. Inflation ${fmt(+s.inflation||1,1)} %. Ce n'est pas un conseil en investissement.</p>`));
+}
+
+/* ===== Calculateurs de projets ===== */
+function calcSheet(title,icon,col,fields,store,compute){
+  clearSheetCharts(); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+  const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall'); const v=store();
+  body.innerHTML=`<div class="cshead"><span class="cbadge" style="background:${col}">${ico(icon,22)}</span><div><h2>${title}</h2><small>Selon les règles suisses usuelles</small></div><button class="x" aria-label="Fermer">×</button></div>
+    <div class="cfrm">${fields.map(f=>f.seg?`<div class="cfl"><span>${f.label}</span><div class="seg" data-k="${f.k}">${f.seg.map(([a,l])=>`<button data-v="${a}" class="${v[f.k]===a?'on':''}">${l}</button>`).join('')}</div></div>`
+      :`<label class="cfl" data-show="${f.show||''}"><span>${f.label}${f.hint?`<small>${f.hint}</small>`:''}</span><div class="cin"><input type="number" inputmode="decimal" step="any" data-k="${f.k}" value="${v[f.k]??''}"><em>${f.unit||D.settings.currency}</em></div></label>`).join('')}</div>
+    <div class="cres"></div>`;
+  body.querySelector('.x').onclick=closeSheet;
+  const run=()=>{ body.querySelectorAll('[data-show]').forEach(el=>{ const sh=el.dataset.show; el.style.display=!sh||sh.split('|').includes(v.mode)?'':'none'; }); body.querySelector('.cres').innerHTML=compute(v); save(); };
+  body.querySelectorAll('input[data-k]').forEach(inp=>inp.oninput=()=>{ v[inp.dataset.k]=inp.value===''?'':parseFloat(inp.value); run(); });
+  body.querySelectorAll('.seg[data-k]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{ v[sg.dataset.k]=b.dataset.v; sg.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b)); run(); }));
+  run(); $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden'; }
+const chk=(ok,t,sub)=>`<div class="kv"><span class="kl">${ok?'✅':'⚠️'} ${t}${sub?`<small>${sub}</small>`:''}</span></div>`;
+const kvl=(l,val,sub,b)=>`<div class="kv"><span class="kl">${b?'<b>':''}${l}${b?'</b>':''}${sub?`<small>${sub}</small>`:''}</span><b>${val}</b></div>`;
+function homeCalc(c){
+  const s=D.settings, y0=new Date().getFullYear(), rent=D.expenses.filter(e=>/logement|loyer/i.test(e.category+' '+e.label)).reduce((a,e)=>a+(e.freq==='annuel'?e.amount/12:+e.amount||0),0);
+  calcSheet('Achat immobilier','home','var(--c1)',[
+    {k:'price',label:'Prix d\'achat'},
+    {k:'income',label:'Revenu brut annuel du ménage',hint:'avant impôts et cotisations, 13e compris'},
+    {k:'hard',label:'Fonds propres « durs »',hint:'épargne, 3a, donations : pas le 2e pilier'},
+    {k:'lpp',label:'2e pilier (retrait ou mise en gage)',hint:'compte au maximum pour la moitié des fonds propres'},
+    {k:'rate',label:'Taux hypothécaire réel',unit:'%',hint:'taux négocié, pour ton budget réel'},
+    {k:'fees',label:'Frais d\'achat',unit:'%',hint:'droits de mutation, notaire, registre foncier'},
+    {k:'upkeep',label:'Entretien et charges',unit:'% / an',hint:'les banques comptent 1 % du prix'},
+    {k:'age',label:'Ton âge',unit:'ans'}],
+    ()=>{ s.calcHome=s.calcHome||{price:600000,income:Math.round(sumObj({a:c.income})*13/0.87/1000)*1000||75000,hard:Math.round((c.savings+c.p3)/1000)*1000,lpp:0,rate:1.8,fees:3.5,upkeep:1,age:(a=>a>=16&&a<=80?a:30)(s.birthYear?y0-s.birthYear:30)}; return s.calcHome; },
+    v=>{ const P=+v.price||0, I=+v.income||0, H=+v.hard||0, L=+v.lpp||0, fee=(+v.fees||0)/100*P, up=(+v.upkeep||1)/100;
+      const yrs=Math.max(1,Math.min(15,65-(+v.age||30)));
+      const ok=(p)=>{ const f=(+v.fees||0)/100*p, eqH=Math.max(0,H-f), eqL=Math.min(L,Math.max(0,0.1*p)), eq=Math.min(p,eqH+eqL); if(eqH<0.1*p||eq<0.2*p) return false;
+        const mort=p-eq, r2=Math.max(0,mort-p*2/3); return (mort*0.05+r2/yrs+p*0.01)/I<=1/3; };
+      let lo=0, hi=5e6; for(let i=0;i<60;i++){ const mid=(lo+hi)/2; if(I>0&&ok(mid)) lo=mid; else hi=mid; } const maxP=Math.floor(lo/1000)*1000;
+      if(!P) return `<h3 class="sub">Résultat</h3>${kvl('Prix maximal possible',money(maxP),'avec tes fonds propres et ton revenu',true)}`;
+      const eqH=Math.max(0,H-fee), eqL=Math.min(L,Math.max(0,0.1*P)), eq=Math.min(P,eqH+eqL), mort=P-eq, r1=Math.min(mort,P*2/3), r2=Math.max(0,mort-P*2/3);
+      const amort=r2/yrs, theo=mort*0.05+amort+P*0.01, ratio=I?theo/I:0, real=mort*(+v.rate||0)/100+amort+P*up;
+      return `<h3 class="sub">Fonds propres</h3>
+        ${kvl('Fonds propres nécessaires',money(P*0.2+fee),`20 % du prix (${money(P*0.2)}) + frais d'achat (${money(fee)})`)}
+        ${kvl('Tes fonds propres utilisables',money(eq+Math.min(fee,H)),eqL?`dont ${money(eqL)} de 2e pilier`:'')}
+        ${chk(eq>=P*0.2&&H>=fee,'Au moins 20 % de fonds propres', eq>=P*0.2?'':'il manque '+money(P*0.2-eq))}
+        ${chk(eqH>=P*0.1,'Au moins 10 % de fonds propres « durs » (hors 2e pilier)', eqH>=P*0.1?'':'il manque '+money(P*0.1-eqH))}
+        <h3 class="sub">Hypothèque</h3>
+        ${kvl('Hypothèque totale',money(mort),fmt(mort/P*100,0)+' % du prix')}
+        ${kvl('1er rang (jusqu\'à ⅔ du prix)',money(r1),'pas d\'amortissement obligatoire')}
+        ${kvl('2e rang',money(r2),r2?`à rembourser en ${yrs} ans : ${money(amort)} par an`:'aucun')}
+        <h3 class="sub">Capacité financière (calcul de la banque)</h3>
+        ${kvl('Intérêts théoriques 5 %',money(mort*0.05)+' / an')}${kvl('Amortissement',money(amort)+' / an')}${kvl('Entretien et charges 1 %',money(P*0.01)+' / an')}
+        ${kvl('Part de ton revenu brut',fmt(ratio*100,1)+' %','maximum admis : 33 %',true)}
+        ${chk(ratio<=1/3,ratio<=1/3?'Capacité financière respectée':'Capacité dépassée : la banque refuserait probablement')}
+        ${kvl('Prix maximal possible',money(maxP),'avec ces fonds propres et ce revenu',true)}
+        <h3 class="sub">Ce que ça te coûterait vraiment</h3>
+        ${kvl('Par mois',money(real/12),`intérêts à ${fmt(+v.rate||0,2)} % + amortissement + entretien ${fmt(up*100,1)} %`,true)}
+        ${rent?kvl('Ton loyer actuel',money(rent)+' / mois',real/12>rent?'l\'achat coûterait '+money(real/12-rent)+' de plus par mois':'l\'achat coûterait '+money(rent-real/12)+' de moins par mois'):''}
+        <p class="note" style="margin-top:10px">Règles de l'autorégulation des banques suisses : 20 % de fonds propres dont 10 % hors 2e pilier ; 2e rang amorti en 15 ans ou avant 65 ans ; charges théoriques (5 % d'intérêts, amortissement, 1 % d'entretien) ≤ ⅓ du revenu brut. Le 3a compte comme fonds propres durs (retrait anticipé) ou peut être mis en gage, comme une police 3a d'assurance. Jura : droits de mutation ≈ 2,1 %, 1,7 % pour un premier logement principal, plus notaire et registre foncier. Les banques et cantons peuvent appliquer leurs propres variantes.</p>`; });
+}
+function carCalc(c){
+  const s=D.settings, net=c.income||0;
+  calcSheet('Achat d\'un véhicule','car','var(--c4)',[
+    {k:'mode',label:'Financement',seg:[['cash','Comptant'],['lease','Leasing'],['loan','Crédit']]},
+    {k:'price',label:'Prix du véhicule'},
+    {k:'down',label:'Apport / 1er loyer majoré',show:'lease|loan'},
+    {k:'months',label:'Durée',unit:'mois',show:'lease|loan'},
+    {k:'rate',label:'Taux d\'intérêt',unit:'%',show:'lease|loan',hint:'leasing ≈ 2-5 %, crédit ≈ 6-10 %'},
+    {k:'resid',label:'Valeur résiduelle',unit:'%',show:'lease',hint:'du prix, à la fin du leasing'},
+    {k:'years',label:'Tu le gardes',unit:'ans',show:'cash|loan'},
+    {k:'km',label:'Kilomètres par an',unit:'km'},
+    {k:'cons',label:'Consommation',unit:'l ou kWh /100'},
+    {k:'fuel',label:'Prix carburant ou électricité',unit:'CHF/l'},
+    {k:'ins',label:'Assurance',unit:'CHF / an',hint:'casco complète exigée en leasing'},
+    {k:'tax',label:'Impôt sur les véhicules',unit:'CHF / an',hint:'selon le canton et le véhicule'},
+    {k:'serv',label:'Entretien, pneus, réparations',unit:'CHF / an'},
+    {k:'park',label:'Parking, lavage, divers',unit:'CHF / an'}],
+    ()=>{ s.calcCar=s.calcCar||{mode:'lease',price:30000,down:3000,months:48,rate:3.9,resid:40,years:8,km:15000,cons:6,fuel:1.84,ins:1300,tax:400,serv:1000,park:300}; return s.calcCar; },
+    v=>{ const P=+v.price||0, n=Math.max(1,+v.months||48), i=(+v.rate||0)/1200, km=+v.km||0, yrs=Math.max(1,+v.years||8);
+      const pmt=(pv,fv)=>i?((pv-fv/Math.pow(1+i,n))*i/(1-Math.pow(1+i,-n))):(pv-fv)/n;
+      let fin=0, finNote='', depr=0, interest=0;
+      if(v.mode==='lease'){ const rv=P*(+v.resid||0)/100; fin=pmt(P-(+v.down||0),rv); interest=fin*n+(+v.down||0)-(P-rv); depr=0; finNote=`${money(fin)} × ${n} mois · tu rends la voiture (valeur résiduelle ${money(rv)})`; }
+      else if(v.mode==='loan'){ fin=pmt(P-(+v.down||0),0); interest=fin*n-(P-(+v.down||0)); finNote=`${money(fin)} × ${n} mois`; }
+      const rest=P*Math.pow(0.85,yrs); if(v.mode!=='lease') depr=(P-rest)/yrs/12;
+      const run=(km*(+v.cons||0)/100*(+v.fuel||0)+(+v.ins||0)+(+v.tax||0)+40+(+v.serv||0)+(+v.park||0))/12;
+      const finM=v.mode==='lease'?fin+(+v.down||0)/n:0, intM=v.mode==='loan'?interest/(yrs*12):0;
+      const total=finM+depr+intM+run, perKm=km?total*12/km:0, share=net?total/net*100:0;
+      return `<h3 class="sub">Coût réel par mois</h3>
+        ${v.mode!=='cash'?kvl(v.mode==='lease'?'Loyer de leasing':'Mensualité du crédit',money(fin),finNote):''}
+        ${v.mode==='lease'&&+v.down?kvl('Apport réparti sur la durée',money((+v.down||0)/n)):''}
+        ${v.mode!=='lease'?kvl('Perte de valeur',money(depr),`≈ 15 % par an : il resterait ${money(rest)} après ${yrs} ans`):''}
+        ${v.mode==='loan'?kvl('Intérêts du crédit',money(intM),'total '+money(interest)):''}
+        ${v.mode==='lease'?kvl('Intérêts compris dans le leasing',money(interest),'sur toute la durée'):''}
+        ${kvl('Carburant / énergie',money(km*(+v.cons||0)/100*(+v.fuel||0)/12))}
+        ${kvl('Assurance, impôt, vignette (40 CHF)',money(((+v.ins||0)+(+v.tax||0)+40)/12))}
+        ${kvl('Entretien, pneus, parking…',money(((+v.serv||0)+(+v.park||0))/12))}
+        ${kvl('Total par mois',money(total),'',true)}
+        ${kvl('Prix au kilomètre',km?fmt(perKm,2)+' CHF':'–','moyenne TCS 2026 : 0,74 CHF/km')}
+        ${net?kvl('Part de ton revenu net',fmt(share,1)+' %','repère : rester sous 10-15 %'):''}
+        ${net?chk(share<=15,share<=15?'Budget voiture raisonnable':'Budget voiture élevé par rapport à ton revenu'):''}
+        <p class="note" style="margin-top:10px">Leasing et crédit sont soumis à la loi sur le crédit à la consommation (LCC) : examen obligatoire de ta capacité (le montant doit pouvoir être remboursé en 36 mois sans toucher au minimum vital), taux plafonné fixé chaque année par le Conseil fédéral (entre 10 et 15 %). En leasing, une casco complète est en général exigée, et une résiliation anticipée coûte cher. Comptant : pas d'intérêts, mais l'argent n'est plus placé. Repère TCS : une voiture moyenne coûte environ 0,74 CHF par km en 2026.</p>`; });
 }
 
 const API_KEYS=[
