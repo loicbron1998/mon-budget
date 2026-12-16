@@ -617,7 +617,21 @@ function merge(base,d){
 const APP_VER='63';
 const LOCAL_ONLY=['cgKey','tdKey','eodKey','pwdHash']; // jamais envoyés en ligne
 function cloudCopy(){ const c=JSON.parse(JSON.stringify(D)); LOCAL_ONLY.forEach(k=>delete c.settings[k]); return c; }
-function save(){ snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
+/* Journal des mouvements : chaque changement de solde ou de quantité est daté, pour que les courbes passées restent justes */
+let _logDate=null;
+function rawNow(){ const o={};
+  D.savings.forEach(r=>o['Épargne:'+r.name]={v:+r.balance||0});
+  D.pillar3.forEach(r=>o['3e pilier:'+r.provider]={v:+r.balance||0});
+  D.etfs.forEach(r=>o['ETF:'+r.name]={v:toBase((+r.qty||0)*(+r.price||0),r.currency),q:+r.qty||0});
+  D.cryptos.forEach(r=>o['Crypto:'+r.name]={v:(+r.qty||0)*(+r.price||0),q:+r.qty||0});
+  return o; }
+function logMoves(){ if(D.isDemo) return; const now=rawNow(), last=D.vlast; D.vlog=D.vlog||[];
+  if(last){ const d=_logDate&&_logDate<=today()?_logDate:today();
+    Object.entries(now).forEach(([k,x])=>{ const o=last[k]; if(!o) return; const priced=D.px&&D.px[k];
+      const dq=x.q!=null&&o.q!=null?Math.round((x.q-o.q)*1e8)/1e8:0, dv=priced?0:Math.round((x.v-o.v)*100)/100;
+      if(Math.abs(dq)>1e-9||Math.abs(dv)>=0.01) D.vlog.push({d,k,...(dv?{dv}:{}),...(dq?{dq}:{})}); }); }
+  _logDate=null; D.vlast=now; }
+function save(){ logMoves(); snapshotToday(); if(D.isDemo||FIRST_RUN) return; try{ localStorage.setItem(KEY,JSON.stringify(D)); }catch(e){} queueCloud(); }
 /* Historique automatique : un point par jour (valeur de chaque placement) */
 const today=()=>new Date().toISOString().slice(0,10);
 function holdingsNow(){ const h=[];
@@ -1122,7 +1136,7 @@ function renderNav(){
     const act=k===current||(k==='wealth'&&current==='explore'); if(act) b.className='active';
     b.onclick=()=>goto(k); n.appendChild(b); }
 }
-function render(){ if(!D._v10hist&&!D.isDemo){ D._v10hist=true; try{ rebuildHistoryFromPrices(); }catch(e){} } charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
+function render(){ if(!D.vlast&&!D.isDemo) D.vlast=rawNow(); if(!D._v11hist&&!D.isDemo){ D._v11hist=true; try{ rebuildHistoryFromPrices(); }catch(e){} } charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='home'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>budgetChooser();
   const f2=$('#fab2'); f2.classList.toggle('hidden',!on); f2.classList.remove('solo'); f2.setAttribute('aria-label','Prendre un ticket en photo'); f2.title='Ticket en photo';
@@ -1253,7 +1267,21 @@ function histChart(key,color){
     options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:5,maxRotation:0}},y:{ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v<10000?1:0)+'k'}}}}}),0);
   if(D.history.some(h=>h.demo)) w.insertAdjacentHTML('beforeend','<p class="note">Courbe d\'exemple : efface-la dans Réglages quand tu commences avec tes vrais chiffres.</p>');
   return w; }
-function evoCard(key,current,color){ const w=document.createElement('div'); w.appendChild(periodBar()); w.insertAdjacentHTML('beforeend',`<div style="margin:10px 0 2px">${changeLine(key,current)}</div>`); w.appendChild(histChart(key,css(color))); return section('Évolution',w); }
+function evoCard(key,current,color){ const w=document.createElement('div'); w.appendChild(periodBar()); w.insertAdjacentHTML('beforeend',`<div style="margin:10px 0 2px">${changeLine(key,current)}</div>`); w.appendChild(histChart(key,css(color)));
+  const cls={savings:'Épargne',p3:'3e pilier',etf:'ETF'}[key];
+  if(cls){ const b=document.createElement('button'); b.className='link'; b.style.margin='8px auto 0'; b.style.display='flex'; b.textContent='Corriger une valeur passée'; b.onclick=()=>pastValueSheet(cls); w.appendChild(b); }
+  return section('Évolution',w); }
+/* Indiquer la valeur qu'avait un placement à une date : ajoute un mouvement daté le lendemain, puis recalcule les courbes */
+function pastValueSheet(kind){
+  const list=kind==='Épargne'?D.savings.map(r=>['Épargne:'+r.name,r.name]):kind==='3e pilier'?D.pillar3.map(r=>['3e pilier:'+r.provider,r.provider]):D.etfs.filter(r=>!(D.px&&D.px['ETF:'+r.name])).map(r=>['ETF:'+r.name,r.name]);
+  if(!list.length){ toast('Rien à corriger ici : les cours de ces titres viennent de la bourse.'); return; }
+  const y=addDays(today(),-1);
+  openSheet({title:'Corriger une valeur passée',fields:()=>[{k:'h',label:'Placement',type:'select',options:()=>list.map(x=>x[1])},{k:'date',label:'À la fin de quel jour ?',type:'date',def:y},{k:'val',label:kind==='3e pilier'?'Solde ce jour-là (primes comprises)':kind==='ETF'?'Valeur ce jour-là':'Solde ce jour-là',type:'money',req:true}],
+    save:(t,v)=>{ const it=list.find(x=>x[1]===v.h)||list[0], k=it[0], d=v.date||y; if(d>=today()) return 'Choisis une date passée';
+      const R=rawNow()[k]; if(!R) return; const after=(D.vlog||[]).reduce((a,l)=>l.k===k&&l.d>d?a+(+l.dv||0):a,0), cur=R.v-after, dv=Math.round((cur-num(v.val))*100)/100;
+      if(Math.abs(dv)>=0.01){ (D.vlog=D.vlog||[]).push({d:addDays(d,1),k,dv}); D.vlog.sort((a,b)=>a.d.localeCompare(b.d)); }
+      D.history=D.history.filter(h=>h.fromPx||h.date>d||h.demo); rebuildHistoryFromPrices(); save(); render();
+      return 'Historique corrigé : '+it[1]+' valait '+money(num(v.val))+' le '+new Date(d+'T12:00:00').toLocaleDateString('fr-CH'); }}); }
 function planLine(kind){ const v=D.plans.filter(p=>p.kind===kind&&p.active!==false).reduce((a,p)=>a+(+p.amount||0),0); return v?` · <b>+${money(v)}</b> / mois`:''; }
 
 /* ============ Patrimoine ============ */
@@ -1276,6 +1304,7 @@ const TRADE_TYPES={'ETF':['Achat','Vente'],'Crypto':['Achat','Vente'],'Épargne'
 const r8=x=>Math.round(x*1e8)/1e8;
 function tradeCur(kind,ref){ if(kind==='ETF'){ const h=D.etfs.find(x=>x.name===ref); return h?h.currency:D.settings.currency; } return D.settings.currency; }
 function applyTrade(t,sign){
+  if(sign>0&&t.date) _logDate=t.date;
   const list=D[WLIST[t.kind]], nk=WNAME[t.kind]; const h=list.find(x=>x[nk]===t.ref); if(!h) return;
   const q=+t.qty||0, p=+t.price||0, a=+t.amount||0;
   if(t.kind==='ETF'||t.kind==='Crypto'){
@@ -3211,7 +3240,8 @@ async function fetchPriceHistory(silent){
 }
 function rebuildHistoryFromPrices(){
   const px=D.px||{}; const keys=Object.keys(px); if(!keys.length) return;
-  const H=holdingsNow(), real=D.history.filter(h=>!h.demo&&!h.fromPx);
+  const H=holdingsNow(), real=D.history.filter(h=>!h.demo&&!h.fromPx), realD=new Set(real.map(h=>h.date)), RAW=rawNow(), LOG=D.vlog||[];
+  const after=(k,d,f)=>LOG.reduce((a,l)=>l.k===k&&l.d>d?a+(+l[f]||0):a,0), riskOf={}; D.pillar3.forEach(r=>riskOf['3e pilier:'+r.provider]=1-p3Risk(r)/100);
   const start=new Date(Date.now()-1826*864e5).toISOString().slice(0,10);
   const allDates=new Set(); keys.forEach(k=>Object.keys(px[k].p).forEach(d=>{ if(d>=start&&d<today()) allDates.add(d); }));
   const dates=[...allDates].sort(); if(!dates.length) return;
@@ -3223,14 +3253,16 @@ function rebuildHistoryFromPrices(){
   for(const d of dates){
     const recent=(Date.now()-new Date(d))/864e5<=120; i++; if(!recent&&i%5) { keys.forEach(k=>{ if(px[k].p[d]!=null) last[k]=px[k].p[d]; }); continue; }
     keys.forEach(k=>{ if(px[k].p[d]!=null) last[k]=px[k].p[d]; });
+    if(realD.has(d)) continue;
     const pt={date:d,fromPx:true,h:{}}, by={savings:0,etf:0,p3:0,crypto:0}, rb=nearReal(d);
     H.forEach(x=>{ let v;
-      if(px[x.key]){ if(last[x.key]==null||(since[x.key]&&d<since[x.key])) v=0; else v=Math.round(toBase(qty[x.key]*last[x.key],px[x.key].cur)); }
-      else if(x.cls==='etf'||x.cls==='crypto'){ v=rb&&rb.h&&rb.h[x.key]!=null?rb.h[x.key]:(since[x.key]&&d<since[x.key]?0:Math.round(x.v)); }
-      else v=rb&&rb.h&&rb.h[x.key]!=null?rb.h[x.key]:Math.round(x.v);
+      const R=RAW[x.key]||{v:x.v};
+      if(px[x.key]){ const q=Math.max(0,qty[x.key]-after(x.key,d,'dq')); if(last[x.key]==null||(since[x.key]&&d<since[x.key])) v=0; else v=Math.round(toBase(q*last[x.key],px[x.key].cur)); }
+      else if(since[x.key]&&d<since[x.key]) v=0;
+      else v=Math.max(0,Math.round((R.v-after(x.key,d,'dv'))*(riskOf[x.key]??1)));
       pt.h[x.key]=v; by[x.cls]+=v; });
     Object.assign(pt,by); pt.assets=rb?rb.assets:Math.round(C0.other-C0.debt); pt.pot=Math.round(potBalAt('Crypto',d)+potBalAt('ETF',d)); pt.net=by.savings+by.etf+by.p3+by.crypto+pt.pot+pt.assets; out.push(pt); }
-  D.history=out.concat(real.filter(h=>h.date>out[out.length-1].date)); D.demoHistory=true;
+  D.history=out.concat(real).sort((a,b)=>a.date.localeCompare(b.date)); D.demoHistory=true;
 }
 
 /* ============ Verrou ============ */
