@@ -570,7 +570,7 @@ function holdingsNow(){ const h=[];
   return h; }
 function snapshotToday(){ if(typeof calc!=='function') return; const c=calc(), d=today();
   const hv={}; holdingsNow().forEach(x=>hv[x.key]=Math.round(x.v));
-  const pt={date:d,net:Math.round(c.net),savings:Math.round(c.savings),etf:Math.round(c.etfVal),p3:Math.round(c.p3),crypto:Math.round(c.cryVal),assets:Math.round(c.other-c.debt),h:hv};
+  const pt={date:d,net:Math.round(c.net),savings:Math.round(c.savings),etf:Math.round(c.etfVal),p3:Math.round(c.p3),crypto:Math.round(c.cryVal),assets:Math.round(c.other-c.debt),pot:Math.round(c.potCry+c.potEtf),h:hv};
   const last=D.history[D.history.length-1]; if(last&&last.date===d) D.history[D.history.length-1]=pt; else D.history.push(pt); }
 function demoHistory(){ // historique d'exemple sur 5 ans (par placement), effaçable dans Réglages
   const c=calc(), H=holdingsNow(), out=[], now=new Date(), other=c.other-c.debt;
@@ -726,6 +726,12 @@ function potBal(kind){ const cm=ym(today());
   const added=tr.filter(t=>t.ref===POT&&t.type==='Réserve').reduce((a,t)=>a+(+t.amount||0),0);
   const used=tr.filter(t=>t.fromPot).reduce((a,t)=>a+(+t.potAmt||+t.amount||0),0);
   return r8(fromPlans+added-used); }
+function potBalAt(kind,d){ const mk=ym(d);
+  const fromPlans=D.plans.filter(p=>p.kind===kind&&p.ref===POT).reduce((a,p)=>a+(+p.amount||0)*monthsActive(p,mk),0);
+  const tr=(D.trades||[]).filter(t=>t.kind===kind&&(t.date||'')<=d);
+  const added=tr.filter(t=>t.ref===POT&&t.type==='Réserve').reduce((a,t)=>a+(+t.amount||0),0);
+  const used=tr.filter(t=>t.fromPot).reduce((a,t)=>a+(+t.potAmt||+t.amount||0),0);
+  return Math.max(0,r8(fromPlans+added-used)); }
 function planActive(p,mk){ return p.active!==false&&!(p.since&&ym(p.since)>mk)&&!(p.until&&ym(p.until)<mk); }
 function expActive(e,mk){ return !(e.since&&ym(e.since)>mk)&&!(e.until&&ym(e.until)<mk); }
 const sumObj=o=>Object.values(o).reduce((a,b)=>a+b,0);
@@ -941,7 +947,7 @@ function renderNav(){
     const act=k===current||(k==='wealth'&&current==='explore'); if(act) b.className='active';
     b.onclick=()=>goto(k); n.appendChild(b); }
 }
-function render(){ charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
+function render(){ if(!D._v9hist&&!D.isDemo){ D._v9hist=true; try{ rebuildHistoryFromPrices(); }catch(e){} } charts.forEach(c=>c.destroy()); charts=[]; renderNav(); const m=$('#main'); m.innerHTML=''; const c=calc(); chartDefaults(); m.classList.remove('enter'); document.body.classList.toggle('isdemo',!!D.isDemo); if(D.isDemo){ m.insertAdjacentHTML('beforeend',`<div class="demob"><span class="dmt">DÉMO</span><span><b>Exemple inventé</b><br>Ces chiffres sont fictifs et n'appartiennent à personne. Rien n'est enregistré.</span><button class="btn small" id="qd">Quitter</button></div>`); m.querySelector('#qd').onclick=quitDemo; } (TABS[current]?TABS[current][2]:EXTRA[current])(m,c); if(animIn){ void m.offsetWidth; m.classList.add('enter'); animIn=false; }
   const fab=$('#fab'); const on=current==='home'; fab.classList.toggle('hidden',!on);
   fab.onclick=()=>budgetChooser();
   const f2=$('#fab2'); f2.classList.toggle('hidden',!on); f2.classList.remove('solo'); f2.setAttribute('aria-label','Prendre un ticket en photo'); f2.title='Ticket en photo';
@@ -994,8 +1000,8 @@ function viewHomeTotal(m,c){
   // 1. Patrimoine net (tableau de bord) avec choix de la période : Tout / 2 ans / 6 mois / 1 mois
   const HP=HOME_PER.find(x=>x[0]===homePer);
   m.insertAdjacentHTML('beforeend',`<div class="hero"><div class="hl">Patrimoine net</div><div class="hv">${money(c.net)}</div><div class="hs">${homePer==='all'?changeAll(c.net):changeLine('net',c.net,true,HP[2],HP[3])}</div><div class="hspark"><canvas></canvas></div><div class="seg light hper"></div></div>`);
-  const hero=m.lastElementChild;
-  const hs=hero.querySelector('.hper'); HOME_PER.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===homePer) b.className='on'; b.onclick=()=>{ homePer=k; try{localStorage.setItem(KEY+'.hper',k)}catch(e){} render(); }; hs.appendChild(b); });
+  const hero=m.lastElementChild; hero.style.cursor='pointer'; hero.setAttribute('role','button'); hero.onclick=()=>netSheet();
+  const hs=hero.querySelector('.hper'); HOME_PER.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===homePer) b.className='on'; b.onclick=e=>{ e.stopPropagation(); homePer=k; try{localStorage.setItem(KEY+'.hper',k)}catch(e){} render(); }; hs.appendChild(b); });
   const pts=(homePer==='all'?D.history:histWindow(HP[2])).filter(h=>h.net!=null);
   if(pts.length>1){ const cv=hero.querySelector('.hspark canvas'); setTimeout(()=>chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),datasets:[{data:pts.map(h=>h.net),borderColor:'#fff',backgroundColor:'#ffffff26',fill:true,tension:.35,pointRadius:0,borderWidth:2}]},
     options:{maintainAspectRatio:false,animation:{duration:500},interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+money(x.raw)}}},scales:{x:{display:false},y:{display:false}}}}),0); }
@@ -1043,14 +1049,13 @@ function viewHomeTotal(m,c){
     const w2=document.createElement('div');
     if(parts.length){ const rw=document.createElement('div'); rw.className='repw';
       const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.height='140px'; bx2.style.width='140px'; bx2.style.flex='none';
-      bx2.insertAdjacentHTML('beforeend',`<div class="dc"><div class="dcv" style="font-size:16px">${moneyK(exp)}</div><div class="dcl">dépensé</div></div>`);
+      bx2.insertAdjacentHTML('beforeend',`<div class="dc"><div class="dcv ${solde>=0?'':'neg'}" style="font-size:16px">${solde>=0?'':'−'}${moneyK(Math.abs(solde))}</div><div class="dcl">${solde>=0?'solde restant':'dépassement'}</div></div>`);
       const lg2=document.createElement('div'); lg2.className='legend sm';
       lg2.innerHTML=parts.map(x=>`<div class="li"><span class="dot" style="background:${x.col}"></span><span class="ln">${esc(x.l)}</span><span class="lp"><b>${fmt(x.v/base*100,0)} %</b></span></div>`).join('');
       rw.append(bx2,lg2); w2.appendChild(rw);
       setTimeout(()=>chart(cv2,{type:'doughnut',data:{labels:parts.map(x=>x.l),datasets:[{data:parts.map(x=>Math.round(x.v)),backgroundColor:parts.map(x=>x.col),borderWidth:3,borderColor:css('--card'),hoverOffset:6}]},options:{maintainAspectRatio:false,cutout:'70%',plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.label+' : '+money(x.raw)}}}}}),0); }
     else w2.insertAdjacentHTML('beforeend','<p class="note" style="margin:0">Aucune dépense pour ce mois.</p>');
-    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois${incPend?` <small class="note">(dont ${money(incPend)} à recevoir)</small>`:''}</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}
-      <div class="kv"><span><b>Solde</b></span><b class="${solde>=0?'pos':'neg'}">${solde>=0?'+':'−'}${money(Math.abs(solde))}</b></div>`);
+    w2.insertAdjacentHTML('beforeend',`<div class="kv" style="margin-top:10px"><span>Revenus du mois${incPend?` <small class="note">(dont ${money(incPend)} à recevoir)</small>`:''}</span><b>${money(inc)}</b></div><div class="kv"><span>Dépenses du mois</span><b>${money(exp)}</b></div>${invM>0?`<div class="kv"><span>Mis dans le patrimoine</span><b>${money(invM)}</b></div>`:''}`);
     const sec=section('Répartition des dépenses',w2,{right:'<span class="chev">›</span>'}); sec.setAttribute('role','button'); sec.style.cursor='pointer';
     sec.onclick=()=>{ setBSub('dash'); goto('budget'); setTimeout(()=>{ const h=[...document.querySelectorAll('#main h2,#main h3')].find(x=>x.textContent.trim()==='Revenus et dépenses'); if(h) h.scrollIntoView({behavior:'smooth',block:'start'}); },80); };
     m.appendChild(sec); }
@@ -2328,6 +2333,29 @@ function kpis(c){
     {id:'yrs',val:fmt(c.net/((c.income||1)*12),1)+' ×',ok:null,label:'Patrimoine / revenu',hint:'années de revenu',info:'Ton patrimoine net exprimé en années de revenus.',lines:[['Patrimoine net',money(c.net)],['Revenus / an',money(c.income*12)]]},
   ];
 }
+/* Détail du patrimoine net : courbes additionnées par thème */
+function netSheet(){
+  const c=calc(), HP=HOME_PER.find(x=>x[0]===homePer)||HOME_PER[0];
+  const pts=(homePer==='all'?D.history:histWindow(HP[2])).filter(h=>h.net!=null);
+  const T=[['savings','Épargne','--c2',c.savings],['etf','ETF','--c1',c.etfVal],['p3','3e pilier','--c3',c.p3],['crypto','Crypto','--c4',c.cryVal],['pot','Réserves à répartir','--c6',c.potCry+c.potEtf]]
+    .filter(([k,,,cur])=>cur>0.5||pts.some(h=>(+h[k]||0)>0.5));
+  const body=$('#sheetBody'); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+  const f=pts[0], ln=([k,l,col,cur])=>{ const d=f?cur-(+f[k]||0):null;
+    return `<div class="kv"><span style="flex:1;display:flex;flex-direction:row;align-items:center"><span style="flex:none;background:${css(col)};display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px"></span>${l}</span><b>${money(cur)}${d!=null&&Math.abs(d)>=1?` <small class="${d>=0?'pos':'neg'}">${d>=0?'+':'−'}${money(Math.abs(d))}</small>`:''}</b></div>`; };
+  body.innerHTML=`<div class="shh"><h2>Patrimoine net</h2><button class="x" aria-label="Fermer">×</button></div>
+    <div class="kbig">${money(c.net)}<small>${homePer==='all'?'depuis le début':'sur '+HP[3]}</small></div>
+    <div class="chart" style="height:220px;margin:10px 0 12px"><canvas></canvas></div>
+    ${T.map(ln).join('')}
+    <p class="note" style="margin-top:8px">Courbes additionnées : le haut de la pile est ton patrimoine net. En petit, la variation de chaque thème sur la période.</p>`;
+  body.querySelector('.x').onclick=closeSheet;
+  if(pts.length>1){ const cv=body.querySelector('canvas');
+    sheetChart=new Chart(cv,{type:'line',data:{labels:pts.map(h=>new Date(h.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:'2-digit'})),
+      datasets:T.map(([k,l,col],i)=>({label:l,data:pts.map(h=>Math.round(+h[k]||0)),borderColor:css(col),backgroundColor:css(col)+'55',fill:i?'-1':'origin',tension:.3,pointRadius:0,borderWidth:1.5}))},
+      options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw),footer:xs=>'Total : '+money(xs.reduce((a,x)=>a+x.raw,0))}}},
+        scales:{x:{grid:{display:false},ticks:{maxTicksLimit:5,maxRotation:0}},y:{stacked:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,0)+'k'}}}}}); }
+  else body.querySelector('.chart').remove();
+  $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
+}
 function kpiSheet(id){
   const c=calc(), k=kpis(c).find(x=>x.id===id); if(!k) return;
   const body=$('#sheetBody'); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
@@ -2712,10 +2740,10 @@ function rebuildHistoryFromPrices(){
     const pt={date:d,fromPx:true,h:{}}, by={savings:0,etf:0,p3:0,crypto:0}, rb=nearReal(d);
     H.forEach(x=>{ let v;
       if(px[x.key]){ if(last[x.key]==null||(since[x.key]&&d<since[x.key])) v=0; else v=Math.round(toBase(qty[x.key]*last[x.key],px[x.key].cur)); }
-      else if(x.cls==='etf'||x.cls==='crypto'){ v=rb&&rb.h&&rb.h[x.key]!=null?rb.h[x.key]:null; if(v==null) return; }
+      else if(x.cls==='etf'||x.cls==='crypto'){ v=rb&&rb.h&&rb.h[x.key]!=null?rb.h[x.key]:(since[x.key]&&d<since[x.key]?0:Math.round(x.v)); }
       else v=rb&&rb.h&&rb.h[x.key]!=null?rb.h[x.key]:Math.round(x.v);
       pt.h[x.key]=v; by[x.cls]+=v; });
-    Object.assign(pt,by); pt.assets=rb?rb.assets:Math.round(C0.other-C0.debt); pt.net=by.savings+by.etf+by.p3+by.crypto+pt.assets; out.push(pt); }
+    Object.assign(pt,by); pt.assets=rb?rb.assets:Math.round(C0.other-C0.debt); pt.pot=Math.round(potBalAt('Crypto',d)+potBalAt('ETF',d)); pt.net=by.savings+by.etf+by.p3+by.crypto+pt.pot+pt.assets; out.push(pt); }
   D.history=out.concat(real.filter(h=>h.date>out[out.length-1].date)); D.demoHistory=true;
 }
 
