@@ -422,6 +422,48 @@ html,body{overscroll-behavior-y:contain}
 .fxrow .fxa{grid-column:1}.fxrow .fxf{grid-column:1;margin:0}.fxrow .fxdel{grid-column:2;grid-row:1;width:34px;height:34px;border-radius:50%;border:0;background:color-mix(in srgb,var(--c5) 14%,transparent);color:var(--c5);font-size:20px;cursor:pointer}
 .repw{display:flex;align-items:center;gap:14px}.repw .lp{white-space:nowrap}.repw .ln{overflow:hidden;text-overflow:ellipsis}.repw .legend{flex:1;min-width:0}.repw .ln{white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* Dépenses / revenus : vue d'ensemble, tuiles, opérations, fenêtre de charge */
+.ovw{background:var(--card);border-radius:22px;padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
+.ovw .ol{font-size:13px;color:var(--muted)}
+.ovw .ov{font-size:30px;font-weight:800;letter-spacing:-.02em;margin:2px 0 4px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ovw .os{font-size:13px;color:var(--muted);line-height:1.45}
+.sbar{display:flex;height:10px;border-radius:99px;overflow:hidden;margin:14px 0 10px;background:var(--chip);gap:2px}
+.sbar i{display:block;height:100%;min-width:3px}
+.slg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--muted)}
+.slg span{display:inline-flex;align-items:center;gap:6px}.slg b{color:var(--text);font-weight:600}
+.slg em{width:8px;height:8px;border-radius:50%;display:inline-block}
+.spill{display:inline-flex;align-items:center;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;letter-spacing:0}
+.spill.more{background:color-mix(in srgb,var(--c5) 14%,transparent);color:var(--c5)}.spill.less{background:color-mix(in srgb,var(--c2) 14%,transparent);color:var(--c2)}
+.ctg{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.ctile{background:var(--card);border:0;border-radius:18px;padding:14px;text-align:left;box-shadow:var(--shadow);cursor:pointer;font:inherit;color:var(--text);display:flex;flex-direction:column;gap:7px;transition:transform .15s var(--ease)}
+.ctile:active{transform:scale(.97)}
+.ctile .ct{display:flex;align-items:center;justify-content:space-between}
+.cbadge{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;flex:none}
+.ctile .cn{font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctile .ca{font-size:17px;font-weight:700;letter-spacing:-.01em}
+.ctile .cp{height:4px;border-radius:99px;background:var(--chip);overflow:hidden}.ctile .cp i{display:block;height:100%;border-radius:99px}
+.ctile .cpc{font-size:12px;font-weight:700;color:var(--muted)}
+.zchips{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 14px}
+.zchips button{border:0;border-radius:99px;padding:7px 12px;background:var(--card);color:var(--muted);font:inherit;font-size:13px;cursor:pointer;box-shadow:var(--shadow);display:inline-flex;align-items:center;gap:6px}
+.zchips em{width:8px;height:8px;border-radius:50%}
+.oday{font-size:12px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+.oday:first-child{margin-top:0}
+.orow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.orow:last-child{border-bottom:0}
+.orow .cbadge{width:30px;height:30px;font-size:13px;border-radius:10px}
+.orow .onm{flex:1;min-width:0}.orow .onm b{display:block;font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.orow .onm small{color:var(--muted);font-size:12px}
+.orow .oa{font-weight:700;white-space:nowrap}
+.cshead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.cshead .cbadge{width:46px;height:46px;border-radius:15px;font-size:20px}
+.cshead h2{margin:0;font-size:20px;line-height:1.1}.cshead small{color:var(--muted);font-size:13px}
+.cshead .x{margin-left:auto;flex:none;width:34px;height:34px;border-radius:50%;border:0;background:var(--chip);color:var(--text);font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+.csmon{display:flex;align-items:center;justify-content:space-between;background:var(--chip);border-radius:14px;padding:4px;margin-bottom:14px}
+.csmon b{font-size:15px}
+.csmon button{border:0;background:var(--card);font-size:18px;width:38px;height:34px;border-radius:10px;cursor:pointer;color:var(--text)}.csmon button:disabled{opacity:.3;cursor:default}
+.csbig{font-size:36px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.csstats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 16px}
+.csstats div{background:var(--chip);border-radius:14px;padding:10px 11px}.csstats small{display:block;font-size:11.5px;color:var(--muted);margin-bottom:2px}.csstats b{font-size:15px}
+.cstabs{margin-bottom:14px}
 </style>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 </head>
@@ -1397,7 +1439,7 @@ function budgetDash(m,c){
   m.appendChild(section('Revenus et dépenses',w));
   // Charges du mois : répartition en % + liste ; chaque charge ouvre son détail
   const parts=Object.entries(TOTm).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
-  if(parts.length){ const PC=CAT_COLORS(), colOf=i=>i<8?PC[i]:`hsl(${(i*53+20)%360} 55% 55%)`;
+  if(parts.length){ const CC=catColors(), colOf=i=>CC(parts[i][0]);
     const w3=document.createElement('div');
     const [bx2,cv2]=chartBox(); bx2.className='chart donut'; bx2.style.cssText='height:150px;width:150px;margin:0 auto 12px';
     bx2.insertAdjacentHTML('beforeend',`<div class="dc"><div class="dcv" style="font-size:16px">${moneyK(exp)}</div><div class="dcl">dépensé</div></div>`); w3.appendChild(bx2);
@@ -1412,71 +1454,125 @@ function budgetDash(m,c){
   const recent=D.tx.map((t,i)=>({...t,i})).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
   m.appendChild(section('Dernières dépenses',recent.length?`<div class="tl">${recent.map(t=>`<div class="te tx" data-tx="${t.i}" role="button" tabindex="0"><span class="td">${new Date(t.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short'})}</span><span class="tn">${esc(t.label)}<small>${esc(t.category)}</small></span><b>${money(t.amount,2)}</b></div>`).join('')}</div>`:'<p class="note">Touche + pour noter une dépense.</p>'));
 }
-function budgetIncome(m,c){
-  m.insertAdjacentHTML('beforeend',sumCard('--c2','budget','Revenus par mois',money(c.income),`soit ${money(c.income*12)} par an`));
-  const P=CAT_COLORS();
-  const w=document.createElement('div');
-  w.innerHTML=D.income.length?posList(D.income.map((r,i)=>({idx:i,name:r.label,sub:fmt((+r.amount||0)/(c.income||1)*100,0)+' % de tes revenus',value:+r.amount||0,color:P[(i+1)%8]})),'Revenu'):'<p class="note" style="margin:0">Aucun revenu mensuel. Touche + puis « Revenu » et « Chaque mois » pour ajouter ton salaire.</p>';
-  const sec=section('Revenus mensuels',w,{right:`<button class="addfav" aria-label="Ajouter un revenu">+</button>`}); sec.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(sec);
-  const it=(D.incomeTx||[]).map((r,i)=>({...r,i})).sort((a,b)=>incMk(b).localeCompare(incMk(a))||(b.date||'').localeCompare(a.date||''));
-  if(it.length){ const w2=document.createElement('div'); w2.innerHTML=`<div class="tl">${it.slice(0,12).map(r=>`<div class="te tx${incPending(r)?' pend':''}" data-itx="${r.i}" role="button"><span class="td">${esc(monthName(incMk(r))+' '+incMk(r).slice(2,4))}</span><span class="tn">${esc(r.category)}<small class="note" style="display:block">${r.date?(incPending(r)?'à recevoir le ':'reçu le ')+new Date(r.date).toLocaleDateString('fr-CH'):''}</small></span><b class="${incPending(r)?'note':'pos'}">+${money(r.amount)}</b></div>`).join('')}</div>`;
-    const yr=String(new Date().getFullYear()); const pend=it.filter(incPending); w2.insertAdjacentHTML('beforeend',`<div class="kv"><span>Reçu en ${yr}</span><b>${money(it.filter(r=>!incPending(r)&&(r.date||'').startsWith(yr)).reduce((a,r)=>a+(+r.amount||0),0))}</b></div>${pend.length?`<div class="kv"><span>À recevoir</span><b class="note">${money(pend.reduce((a,r)=>a+(+r.amount||0),0))}</b></div>`:''}`);
-    m.appendChild(section('Revenus ponctuels',w2)); }
-  if(D.income.length>1) m.appendChild(donutCard('Répartition',D.income.map((r,i)=>({label:r.label,value:+r.amount||0,color:P[(i+1)%8]})),money(c.income),'par mois'));
-}
+/* ===== Couleurs de catégories stables (classées par total) ===== */
+function catColors(){ const all={}; expMonths(curMk()).forEach(k=>Object.entries(monthTotals(k)).forEach(([c,v])=>{ if(v>0) all[c]=(all[c]||0)+v; }));
+  const L=Object.keys(all).sort((a,b)=>all[b]-all[a]), P=CAT_COLORS(); return k=>{ let i=L.indexOf(k); if(i<0) i=L.length+[...String(k)].reduce((a,ch)=>a+ch.charCodeAt(0),0); return P[i%P.length]; }; }
+const capF=x=>x.charAt(0).toUpperCase()+x.slice(1);
+function badge(k,col){ const ch=(String(k||'?').match(/[A-Za-zÀ-ÿ]/)||[String(k||'?').charAt(0)])[0]; return `<span class="cbadge" style="background:${col}">${esc(ch.toUpperCase())}</span>`; }
+function spendPill(v,avg){ if(!avg||!isFinite(v/avg)) return ''; const d=(v/avg-1)*100; if(Math.abs(d)<1) return '<span class="spill less">= moyenne</span>'; return `<span class="spill ${d>0?'more':'less'}">${d>0?'▲ +':'▼ −'}${fmt(Math.abs(d),0)} % vs moyenne</span>`; }
+function monthNav(mk,onGo){ const cur=curMk(), d=document.createElement('div'); d.className='mnav';
+  d.innerHTML=`<button aria-label="Mois précédent">‹</button><b>${capF(monthName(mk,true))}</b><button aria-label="Mois suivant" ${mk>=cur?'disabled':''}>›</button>`;
+  const [p,n]=d.querySelectorAll('button'); p.onclick=()=>onGo(shiftMonth(mk,-1)); n.onclick=()=>{ if(mk<cur) onGo(shiftMonth(mk,1)); }; return d; }
+function selMk(){ const cur=curMk(); if(!bdMk||bdMk>cur) bdMk=cur; return bdMk; }
+function avgDone(fn){ const cur=curMk(), M=expMonths(cur).filter(k=>k<cur), V=M.map(fn); return V.length?V.reduce((a,b)=>a+b,0)/V.length:0; }
+
+/* ===== Onglet Dépenses : vue d'ensemble du mois, tuiles par charge, opérations, évolution ===== */
 function budgetExpenses(m,c){
-  const ent=expCats(c); const cats=[...new Set(['Impôts',...ent.map(x=>x[0]),...catList()])];
-  const sel=document.createElement('div'); sel.className='catsel';
-  sel.innerHTML=`<span class="ii">${ico('budget',17)}</span><select aria-label="Choisir une catégorie"><option value="">Choisir une catégorie…</option>${[...ent.map(x=>x[0]),...cats.filter(k=>!ent.some(x=>x[0]===k))].map(k=>`<option value="${esc(k)}">${esc(k)}</option>`).join('')}</select>`;
-  sel.querySelector('select').onchange=e=>{ const v=e.target.value; e.target.value=''; if(v) catSheet(v); };
-  m.appendChild(sel);
-  const tot=ent.reduce((a,x)=>a+x[1],0)||1; const P=CAT_COLORS();
-  m.insertAdjacentHTML('beforeend',sumCard('--c5','wallet','Dépenses par mois',money(tot),'en moyenne, toutes catégories'));
-  const w=document.createElement('div');
-  w.innerHTML=ent.map(([k,v],i)=>`<div class="prow" data-ecat="${esc(k)}" role="button"><div class="pn"><b>${esc(k)}</b><small>${fmt(v/tot*100,0)} % des dépenses</small><div class="pb"><div style="width:${v/ent[0][1]*100}%;background:${i<8?P[i]:'#94a3b8'}"></div></div></div><div class="pv"><b>${money(v)}</b><small class="note">/ mois</small></div><span class="chev">›</span></div>`).join('')||'<p class="note" style="margin:0">Aucune dépense pour l\'instant.</p>';
-  w.querySelectorAll('[data-ecat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.ecat));
-  m.appendChild(section('Par catégorie',w));
+  const mk=selMk(), CC=catColors(), L=monthName(mk,true);
+  m.appendChild(monthNav(mk,k=>{ bdMk=k; render(); }));
+  const T=monthTotals(mk), V=monthTotals(mk,{variableOnly:true}), tot=sumObj(T), vr=sumObj(V), avg=avgDone(k=>sumObj(monthTotals(k)));
+  const parts=Object.entries(T).filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+  const ops=[...D.tx.map((t,i)=>({...t,i,k:'tx'})),...D.extra.map((t,i)=>({...t,i,k:'ex'}))].filter(t=>perMk(t.date||'')===mk).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  const [a,b]=perBounds(mk), fD=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-CH',{day:'numeric',month:'short'});
+  m.insertAdjacentHTML('beforeend',`<div class="ovw"><div class="ol">Dépenses de ${esc(L)} · du ${fD(a)} au ${fD(b)}</div>
+    <div class="ov">${money(tot)} ${spendPill(tot,avg)}</div>
+    <div class="os">Charges fixes ${money(tot-vr)} · dépenses notées ${money(vr)} · ${ops.length} opération${ops.length>1?'s':''}</div>
+    ${parts.length?`<div class="sbar">${parts.map(([k,v])=>`<i style="width:${v/tot*100}%;background:${CC(k)}" title="${esc(k)}"></i>`).join('')}</div>
+    <div class="slg">${parts.slice(0,5).map(([k,v])=>`<span><em style="background:${CC(k)}"></em>${esc(k)} <b>${fmt(v/tot*100,0)} %</b></span>`).join('')}${parts.length>5?`<span>+${parts.length-5} autres</span>`:''}</div>`:''}</div>`);
+  // tuiles
+  if(parts.length){ const g=document.createElement('div'); g.className='ctg';
+    g.innerHTML=parts.map(([k,v])=>`<button class="ctile" data-cat="${esc(k)}"><div class="ct">${badge(k,CC(k))}<span class="cpc">${fmt(v/tot*100,0)} %</span></div><span class="cn">${esc(k)}</span><span class="ca">${money(v)}</span><span class="cp"><i style="width:${v/parts[0][1]*100}%;background:${CC(k)}"></i></span></button>`).join('');
+    g.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.cat,mk)); m.appendChild(g); }
+  const zero=[...new Set([...D.expenses,...D.tx,...D.extra].map(e=>e.category||'Autre'))].filter(k=>!(T[k]>0));
+  if(zero.length){ const z=document.createElement('div'); z.className='zchips'; z.innerHTML=zero.map(k=>`<button data-cat="${esc(k)}"><em style="background:${CC(k)}"></em>${esc(k)}</button>`).join('');
+    z.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.cat,mk)); m.appendChild(z); }
+  // opérations du mois, groupées par jour
+  const w=document.createElement('div'); let last='';
+  w.innerHTML=ops.length?ops.map(t=>{ const h=t.date!==last?`<div class="oday">${new Date(t.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'long',day:'numeric',month:'long'})}</div>`:''; last=t.date;
+      return h+`<div class="orow" ${t.k==='tx'?`data-tx="${t.i}"`:`data-cat="${esc(t.category||'Autre')}"`} role="button">${badge(t.category,CC(t.category||'Autre'))}<div class="onm"><b>${esc(t.label||t.category)}</b><small>${esc(t.category||'Autre')}${t.k==='ex'?' · extraordinaire':''}</small></div><span class="oa">−${money(t.amount,2)}</span></div>`; }).join('')
+    :'<p class="note" style="margin:0">Aucune dépense notée pour ce mois. Touche + pour en ajouter.</p>';
+  w.querySelectorAll('.orow[data-cat]').forEach(el=>el.onclick=()=>catSheet(el.dataset.cat,mk));
+  m.appendChild(section('Opérations de '+esc(L),w));
+  const w2=document.createElement('div'); expCharts(w2,{mk,col:css('--c5'),onSel:k=>{ bdMk=k; render(); }}); m.appendChild(section('Évolution',w2));
+  if(expCat){ const k=expCat; setECat(''); setTimeout(()=>catSheet(k,mk),60); }
 }
-/* Fenêtre d'une catégorie : situation, courbe, charges fixes modifiables, Valider */
-function catSheet(cat,selMk){
+
+/* ===== Onglet Revenus : vue d'ensemble du mois, sources, évolution, revenus fixes ===== */
+function budgetIncome(m,c){
+  const mk=selMk(), L=monthName(mk,true), P=CAT_COLORS();
+  m.appendChild(monthNav(mk,k=>{ bdMk=k; render(); }));
+  const MI=monthIncome(mk), inc=MI.total, pend=MI.items.filter(x=>x.pend).reduce((a,x)=>a+x.v,0), exp=sumObj(monthTotals(mk)), inv=monthInv(mk), co=carryOut(mk), sol=inc-exp-inv-co;
+  const seg=[['Dépenses',exp,css('--c5')],['Patrimoine',inv,css('--c1')],...(co>0?[['Reporté',co,css('--c6')]]:[]),['Solde',Math.max(0,sol),css('--c2')]].filter(x=>x[1]>0), sb=Math.max(inc,exp+inv+Math.max(0,co))||1;
+  m.insertAdjacentHTML('beforeend',`<div class="ovw"><div class="ol">Revenus de ${esc(L)}</div><div class="ov">${money(inc)}</div>
+    <div class="os">${pend?`dont ${money(pend)} à recevoir · `:''}solde du mois <b class="${sol>=0?'pos':'neg'}">${sol>=0?'+':'−'}${money(Math.abs(sol))}</b></div>
+    ${inc||exp?`<div class="sbar">${seg.map(([l,v,col])=>`<i style="width:${v/sb*100}%;background:${col}"></i>`).join('')}</div><div class="slg">${seg.map(([l,v,col])=>`<span><em style="background:${col}"></em>${l} <b>${money(v)}</b></span>`).join('')}</div>`:''}</div>`);
+  // sources du mois
+  const recIdx=D.income.map((r,i)=>i).filter(i=>!D.income[i].since||ym(D.income[i].since)<=mk);
+  const src=[...recIdx.map(i=>({l:D.income[i].label,v:+D.income[i].amount||0,sub:'revenu fixe chaque mois',edit:'Revenu:'+i})),
+    ...MI.items.filter(x=>!x.rec).map(x=>({l:x.l,v:x.v,sub:x.carry?'solde reporté':x.date?(x.pend?'à recevoir le ':'reçu le ')+new Date(x.date).toLocaleDateString('fr-CH'):'',itx:x.i,pend:x.pend}))];
+  if(src.length){ const g=document.createElement('div'); g.className='ctg';
+    g.innerHTML=src.map((x,j)=>`<button class="ctile" ${x.itx!=null?`data-itx="${x.itx}"`:x.edit?`data-edit="${x.edit}"`:''}><div class="ct">${badge(x.l,P[(j+1)%8])}<span class="cpc">${fmt(x.v/(inc||1)*100,0)} %</span></div><span class="cn">${esc(x.l)}</span><span class="ca ${x.pend?'note':''}">${money(x.v)}</span><small class="note">${esc(x.sub||'')}</small></button>`).join('');
+    m.appendChild(g); }
+  else m.insertAdjacentHTML('beforeend','<p class="note">Aucun revenu pour ce mois. Touche + puis « Revenu » pour l\'ajouter.</p>');
+  // évolution des revenus
+  const cur=curMk(); let M=expMonths(cur); const fi=(D.incomeTx||[]).map(incMk).filter(Boolean).sort()[0]; if(fi&&fi<M[0]){ M=[]; for(let k=fi;k<=cur;k=shiftMonth(k,1)) M.push(k); } M=M.slice(-12);
+  const IV=M.map(k=>Math.round(monthIncome(k).total)), EV=M.map(k=>Math.round(sumObj(monthTotals(k)))), si=M.indexOf(mk), avg=IV.reduce((a,b)=>a+b,0)/(IV.length||1);
+  const [bx,cv]=chartBox(); bx.style.height='190px'; const w=document.createElement('div'); w.appendChild(bx);
+  w.insertAdjacentHTML('beforeend',`<p class="note" style="margin:4px 0 6px">Barres vertes : revenus de chaque mois · trait rouge : dépenses · pointillés : moyenne des revenus. Touche une barre pour choisir le mois.</p><div class="kv"><span>Moyenne des revenus / mois</span><b>${money(avg)}</b></div>`);
+  m.appendChild(section('Évolution',w));
+  setTimeout(()=>chart(cv,{type:'bar',data:{labels:M.map(k=>monthName(k)),datasets:[
+      {type:'line',label:'Dépenses',data:EV,borderColor:css('--c5'),borderWidth:2,pointRadius:2,tension:.25,fill:false},
+      {type:'line',label:'Moyenne',data:M.map(()=>Math.round(avg)),borderColor:css('--muted'),borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false},
+      {label:'Revenus',data:IV,backgroundColor:IV.map((_,i)=>i===si?css('--c2'):css('--c2')+'66'),borderRadius:6,maxBarThickness:28}]},
+    options:{maintainAspectRatio:false,onClick:(e,el)=>{ if(el.length){ bdMk=M[el[0].index]; render(); } },interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{label:x=>' '+x.dataset.label+' : '+money(x.raw)}}},scales:{x:{grid:{display:false},ticks:{maxRotation:0,maxTicksLimit:6}},y:{beginAtZero:true,ticks:{maxTicksLimit:5,callback:v=>hideAmt?'':fmt(v/1000,v%1000?1:0)+'k'}}}}}),0);
+  // revenus fixes
+  const w3=document.createElement('div');
+  w3.innerHTML=D.income.length?posList(D.income.map((r,i)=>({idx:i,name:r.label,sub:(r.since?'dès '+monthName(ym(r.since),true):'chaque mois'),value:+r.amount||0,color:P[(i+1)%8]})),'Revenu'):'<p class="note" style="margin:0">Aucun revenu fixe.</p>';
+  const sec=section('Revenus fixes',w3,{right:`<button class="addfav" aria-label="Ajouter un revenu">+</button>`}); sec.querySelector('.addfav').onclick=()=>budgetSheet('Revenu'); m.appendChild(sec);
+}
+
+/* ===== Fenêtre d'une charge : en-tête, mois, chiffres clés, onglets Graphiques / Opérations / Charges fixes ===== */
+let csTab='g';
+function catSheet(cat,mk0){
   if(cat==='Impôts') return taxSheet();
-  clearSheetCharts(); const c=calc(); const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
-  const cm=selMk&&selMk<=curMk()?selMk:curMk(); let ms=[]; for(let i=12;i>=0;i--) ms.push(shiftMonth(cm,-i));
-  let vals=ms.map(mk=>Math.round(monthTotals(mk,{cat})[cat]||0)); const f0=vals.findIndex(v=>v>0); if(f0>0){ ms=ms.slice(f0); vals=vals.slice(f0); }
-  const dn=vals.slice(0,-1), avg=dn.length?dn.reduce((a,b)=>a+b,0)/dn.length:(vals[0]||0), last=vals.length>1?vals[vals.length-2]:0, cur=Math.round(monthTotals(cm,{cat})[cat]||0);
-  let draft=D.expenses.map((e,i)=>({...e,_i:i})).filter(e=>(e.category||'Autre')===cat); let editing=false, dirty=false;
-  const tx=[...D.tx.map((t,i)=>({...t,i,k:'tx'})),...D.extra.map((t,i)=>({...t,i,k:'ex'}))].filter(t=>(t.category||'Autre')===cat).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-  body.innerHTML=`<div class="shh"><h2>${esc(cat)}</h2><button class="x" aria-label="Fermer">×</button></div>
-    <div class="sitg"><div><small>Moyenne / mois</small><b>${money(avg)}</b></div><div><small>${monthName(shiftMonth(cm,-1))}</small><b>${money(last)}</b>${avg&&last?pill((last/avg-1)*100):''}</div><div><small>${cm===curMk()?'Ce mois':esc(monthName(cm))}</small><b>${money(cur)}</b></div></div>
-    <div id="ctCurve" style="margin-top:10px"></div>
-    <div class="sh2"><h3 class="sub" style="margin:0">Charges fixes</h3><button class="link" id="fxEd">Modifier</button></div><div id="fxBox"></div>
-    <h3 class="sub">Dernières dépenses</h3><div id="ctTx"></div>
-    <button class="btn" id="ctOk" style="width:100%;margin-top:16px">Valider</button>`;
-  body.querySelector('.x').onclick=closeSheet;
-  const drawFx=()=>{ const bx=$('#fxBox');
-    if(!editing){ bx.innerHTML=draft.length?`<div class="tl">${draft.map(e=>`<div class="te"><span class="td">${e.freq==='annuel'?'annuel':'mensuel'}</span><span class="tn">${esc(e.label)}</span><b>${money(e.amount)}</b></div>`).join('')}</div>`:'<p class="note" style="margin:0">Aucune charge fixe. Touche « Modifier » pour en ajouter.</p>'; $('#fxEd').textContent='Modifier'; return; }
-    $('#fxEd').textContent='Terminé';
-    bx.innerHTML=draft.map((e,j)=>`<div class="fxrow" data-j="${j}"><input class="fxl" value="${esc(e.label)}" placeholder="Nom"><div class="money fxa"><input type="number" inputmode="decimal" step="any" value="${+e.amount||''}" placeholder="0"><em>${esc(D.settings.currency)}</em></div><div class="seg fxf"><button class="${e.freq!=='annuel'?'on':''}" data-f="mensuel">/ mois</button><button class="${e.freq==='annuel'?'on':''}" data-f="annuel">/ an</button></div><button class="fxdel" aria-label="Supprimer">×</button></div>`).join('')+'<button class="more" id="fxAdd" style="width:100%">+ Ajouter une charge fixe</button>';
+  clearSheetCharts(); if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
+  const body=$('#sheetBody'); $('#sheetWrap .sheet').classList.add('tall');
+  const cur=curMk(); let mk=mk0&&mk0<=cur?mk0:cur; const col=catColors()(cat);
+  let draft=D.expenses.map((e,i)=>({...e,_i:i})).filter(e=>(e.category||'Autre')===cat), editing=false, dirty=false;
+  const draw=()=>{ clearSheetCharts();
+    const v=monthTotals(mk,{cat})[cat]||0, tot=sumObj(monthTotals(mk)), avg=avgDone(k=>monthTotals(k,{cat})[cat]||0), prev=monthTotals(shiftMonth(mk,-1),{cat})[cat]||0;
+    body.innerHTML=`<div class="cshead">${badge(cat,col)}<div><h2>${esc(cat)}</h2><small>${draft.length?draft.length+' charge'+(draft.length>1?'s':'')+' fixe'+(draft.length>1?'s':''):'dépenses variables'}</small></div><button class="x" aria-label="Fermer">×</button></div>
+      <div class="csmon"><button class="p" aria-label="Mois précédent">‹</button><b>${capF(monthName(mk,true))}</b><button class="n" aria-label="Mois suivant" ${mk>=cur?'disabled':''}>›</button></div>
+      <div class="csbig">${money(v)} ${spendPill(v,avg)}</div>
+      <div class="csstats"><div><small>Moyenne / mois</small><b>${avg?money(avg):'–'}</b></div><div><small>${esc(capF(monthName(shiftMonth(mk,-1))))}</small><b>${money(prev)}</b></div><div><small>Part du mois</small><b>${tot?fmt(v/tot*100,1):'0'} %</b></div></div>
+      <div class="seg cstabs"><button data-t="g">Graphiques</button><button data-t="o">Opérations</button><button data-t="f">Charges fixes</button></div><div class="csbody"></div>`;
+    body.querySelector('.x').onclick=closeSheet;
+    body.querySelector('.csmon .p').onclick=()=>{ mk=shiftMonth(mk,-1); draw(); }; body.querySelector('.csmon .n').onclick=()=>{ if(mk<cur){ mk=shiftMonth(mk,1); draw(); } };
+    body.querySelectorAll('.cstabs button').forEach(b=>{ if(b.dataset.t===csTab) b.className='on'; b.onclick=()=>{ csTab=b.dataset.t; draw(); }; });
+    const cb=body.querySelector('.csbody');
+    if(csTab==='g') expCharts(cb,{mk,cat,col,sheet:true});
+    else if(csTab==='o'){ const ops=[...D.tx.map((t,i)=>({...t,i,k:'tx'})),...D.extra.map((t,i)=>({...t,i,k:'ex'}))].filter(t=>(t.category||'Autre')===cat&&perMk(t.date||'')===mk).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+      const fx=v-ops.reduce((a,t)=>a+(+t.amount||0),0);
+      cb.innerHTML=(fx>0.5?`<div class="orow" style="cursor:default">${badge('F',css('--muted'))}<div class="onm"><b>Charges fixes</b><small>comptées chaque mois</small></div><span class="oa">−${money(fx,2)}</span></div>`:'')+
+        (ops.length?ops.map(t=>`<div class="orow" ${t.k==='tx'?`data-tx="${t.i}"`:''} role="button">${badge(cat,col)}<div class="onm"><b>${esc(t.label||cat)}</b><small>${new Date(t.date+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric',month:'short'})}${t.k==='ex'?' · extraordinaire':''}</small></div><span class="oa">−${money(t.amount,2)}</span></div>`).join(''):'<p class="note">Aucune dépense notée ce mois-ci.</p>');
+      cb.querySelectorAll('[data-tx]').forEach(el=>el.onclick=()=>budgetSheet('Dépense',+el.dataset.tx)); }
+    else drawFx(cb);
+  };
+  const drawFx=bx=>{
+    if(!editing){ bx.innerHTML=(draft.length?draft.map(e=>`<div class="orow" style="cursor:default">${badge(cat,col)}<div class="onm"><b>${esc(e.label)}</b><small>${e.freq==='annuel'?'par an':'par mois'}${e.until?' · jusqu\'au '+new Date(e.until).toLocaleDateString('fr-CH'):''}</small></div><span class="oa">${money(e.amount)}</span></div>`).join(''):'<p class="note">Aucune charge fixe dans cette catégorie.</p>')+`<button class="more" style="width:100%;margin-top:10px">Modifier les charges fixes</button>`;
+      bx.querySelector('.more').onclick=()=>{ editing=true; drawFx(bx); }; return; }
+    bx.innerHTML=draft.map((e,j)=>`<div class="fxrow" data-j="${j}"><input class="fxl" value="${esc(e.label)}" placeholder="Nom"><div class="money fxa"><input type="number" inputmode="decimal" step="any" value="${+e.amount||''}" placeholder="0"><em>${esc(D.settings.currency)}</em></div><div class="seg fxf"><button class="${e.freq!=='annuel'?'on':''}" data-f="mensuel">/ mois</button><button class="${e.freq==='annuel'?'on':''}" data-f="annuel">/ an</button></div><button class="fxdel" aria-label="Supprimer">×</button></div>`).join('')+'<button class="more fxadd" style="width:100%">+ Ajouter une charge fixe</button><button class="btn fxok" style="width:100%;margin-top:12px">Enregistrer</button>';
     bx.querySelectorAll('.fxrow').forEach(r=>{ const e=draft[+r.dataset.j];
       r.querySelector('.fxl').oninput=ev=>{ e.label=ev.target.value; dirty=true; };
       r.querySelector('.fxa input').oninput=ev=>{ e.amount=parseFloat(ev.target.value)||0; dirty=true; };
-      r.querySelectorAll('.fxf button').forEach(b=>b.onclick=()=>{ e.freq=b.dataset.f; dirty=true; drawFx(); });
-      r.querySelector('.fxdel').onclick=()=>{ draft.splice(+r.dataset.j,1); dirty=true; drawFx(); }; });
-    $('#fxAdd').onclick=()=>{ draft.push({label:cat,category:cat,amount:0,freq:'mensuel'}); dirty=true; drawFx(); const ins=bx.querySelectorAll('.fxa input'); ins[ins.length-1].focus(); };
+      r.querySelectorAll('.fxf button').forEach(b=>b.onclick=()=>{ e.freq=b.dataset.f; dirty=true; drawFx(bx); });
+      r.querySelector('.fxdel').onclick=()=>{ draft.splice(+r.dataset.j,1); dirty=true; drawFx(bx); }; });
+    bx.querySelector('.fxadd').onclick=()=>{ draft.push({label:cat,category:cat,amount:0,freq:'mensuel'}); dirty=true; drawFx(bx); const ins=bx.querySelectorAll('.fxa input'); ins[ins.length-1].focus(); };
+    bx.querySelector('.fxok').onclick=()=>{ if(dirty){ const keep=D.expenses.filter(e=>(e.category||'Autre')!==cat); D.expenses=keep.concat(draft.filter(e=>(+e.amount||0)>0).map(({_i,...e})=>({...e,label:String(e.label||'').trim()||cat,category:cat}))); save(); render(); toast('Charges fixes enregistrées'); dirty=false; }
+      draft=D.expenses.map((e,i)=>({...e,_i:i})).filter(e=>(e.category||'Autre')===cat); editing=false; draw(); };
   };
-  $('#fxEd').onclick=()=>{ editing=!editing; drawFx(); };
-  drawFx();
-  const lim=8; const tl=$('#ctTx');
-  const drawTx=n=>{ tl.innerHTML=tx.length?`<div class="tl">${tx.slice(0,n).map(t=>`<div class="te tx" ${t.k==='tx'?`data-tx="${t.i}"`:''} role="button"><span class="td">${new Date(t.date).toLocaleDateString('fr-CH',{day:'numeric',month:'short',year:t.date.slice(0,4)===cm.slice(0,4)?undefined:'2-digit'})}</span><span class="tn">${esc(t.label)}</span><b>${money(t.amount,2)}</b></div>`).join('')}</div>`+(tx.length>n?`<button class="more" id="ctMore" style="width:100%">Voir les ${tx.length} dépenses</button>`:''):'<p class="note" style="margin:0">Aucune dépense notée dans cette catégorie.</p>';
-    const mb=$('#ctMore'); if(mb) mb.onclick=()=>drawTx(500);
-    tl.querySelectorAll('[data-tx]').forEach(el=>el.onclick=()=>budgetSheet('Dépense',+el.dataset.tx)); };
-  drawTx(lim);
-  $('#ctOk').onclick=()=>{
-    if(dirty){ const keep=D.expenses.filter(e=>(e.category||'Autre')!==cat); D.expenses=keep.concat(draft.filter(e=>(+e.amount||0)>0).map(({_i,...e})=>({...e,label:String(e.label||'').trim()||cat,category:cat}))); save(); render(); toast('Modifications enregistrées'); }
-    closeSheet(); };
+  draw();
   $('#sheetWrap').classList.remove('hidden'); document.body.style.overflow='hidden';
-  if(sheetChart){ sheetChart.destroy(); sheetChart=null; }
-  expCharts($('#ctCurve'),{mk:cm,cat,col:css('--c5'),sheet:true});
 }
 function taxSheet(){
   if(!D.taxes.length) D.taxes.push({year:new Date().getFullYear(),due:0,dueE:0,dueF:0,payments:[]});
