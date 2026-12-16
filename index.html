@@ -3163,16 +3163,39 @@ async function changeCurrency(to){
   D.settings.currency=to;
   for(const c in FX) delete FX[c];
   await refreshFx(); save(); render(); setCurBtn();
-  if(D.cryptos.length) setTimeout(()=>refreshPrices({silent:true}),200);
+  if(D.cryptos.length||D.etfs.length) setTimeout(()=>refreshPrices({silent:true}),200);
   toast('Affiché en '+to+' · 1 '+from+' = '+fmt(rate,4)+' '+to);
 }
 function setCurBtn(){ const b=$('#curBtn'); if(b) b.textContent=D.settings.currency; }
 function currencySelect(){ const sel=document.createElement('select'); sel.id='curSel'; CURRENCIES.forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;if(c===D.settings.currency)o.selected=true;sel.appendChild(o);}); sel.onchange=()=>changeCurrency(sel.value); return sel; }
 function cgUrl(path){ const k=(D.settings.cgKey||'').trim(); return 'https://api.coingecko.com/api/v3/'+path+(k?(path.includes('?')?'&':'?')+'x_cg_demo_api_key='+encodeURIComponent(k):''); }
 function httpMsg(st,who){ return st===401||st===403?'clé '+who+' refusée (vérifie-la)':st===429?'trop de demandes, réessaie dans 1 minute':st===404?'introuvable':'erreur '+st; }
+/* Cours gratuits sans clé : fichier public mis à jour deux fois par jour par le dépôt (liste générale de titres, rien sur ce que tu possèdes) */
+const FREE_URL='https://raw.githubusercontent.com/loicbron1998/mon-budget/main/cours/cours.json';
+let _free=null;
+async function freeQuotes(){ if(_free&&Date.now()-_free.t<30*60e3) return _free.j; const r=await fetch(FREE_URL+'?h='+Math.floor(Date.now()/36e5)); if(!r.ok) throw new Error('HTTP '+r.status); const j=await r.json(); _free={t:Date.now(),j}; return j; }
+const nkey=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function freeMatch(j,e){ const it=Object.values(j.items||{}), nm=nkey(e.name), sym=String(e.symbol||'').toUpperCase(), ex=String(e.exchange||'').toUpperCase();
+  const pick=L=>L.find(x=>x.cur===e.currency)||L.find(x=>x.cur==='CHF')||L[0];
+  if(sym){ const L=it.filter(x=>x.sym===sym); return L.find(x=>x.ex===ex)||pick(L); }
+  if(e.isin){ const L=it.filter(x=>x.isin===e.isin); if(L.length) return pick(L); }
+  let L=it.filter(x=>nkey(x.name)===nm); if(!L.length) L=it.filter(x=>nm.startsWith(nkey(x.name)+' ')); return L.length?pick(L):null; }
+async function applyFree(e,x,now){ const ds=Object.keys(x.p).sort(), last=+x.p[ds[ds.length-1]], prev=+x.p[ds[ds.length-2]]; if(!(last>0)) return false;
+  if(!e.symbol){ // premier lien : on garde la valeur saisie et on la convertit en nombre de parts
+    if(x.cur!==D.settings.currency&&!FX[x.cur]){ const r=await fxRate(x.cur,D.settings.currency); if(r) FX[x.cur]=r; }
+    const rate=x.cur===D.settings.currency?1:FX[x.cur]; if(!rate) return false;
+    const val=toBase((+e.qty||0)*(+e.price||0),e.currency), cost=toBase((+e.qty||0)*(+e.buyPrice||0),e.currency);
+    if(val>0){ e.qty=Math.round(val/rate/last*10000)/10000; e.buyPrice=cost>0?cost/rate/e.qty:last; }
+    e.symbol=x.sym; e.exchange=x.ex; if(x.isin) e.isin=x.isin; e.currency=x.cur; }
+  e.price=last; e.chg=prev?Math.round((last/prev-1)*1000)/10:null; e.updated=now; e.src='gratuit';
+  D.px=D.px||{}; D.px['ETF:'+e.name]={cur:x.cur,p:x.p};
+  if(D.vlast) D.vlast['ETF:'+e.name]={v:toBase((+e.qty||0)*last,e.currency),q:+e.qty||0}; // pas un mouvement : juste un changement d'unité
+  return true; }
 async function refreshPrices(opt={}){
   const s=D.settings, now=new Date().toLocaleString('fr-CH',{dateStyle:'short',timeStyle:'short'}); let ok=0, err=[];
   await refreshFx();
+  const freeDone=new Set();
+  if(D.etfs.length){ try{ const j=await freeQuotes(); for(const e of D.etfs){ const x=freeMatch(j,e); if(x&&await applyFree(e,x,now)){ freeDone.add(e); ok++; } } if(freeDone.size){ await refreshFx(); rebuildHistoryFromPrices(); } }catch(x){ console.warn('Cours gratuits',x); } }
   if(D.cryptos.length){
     try{
       const ids=D.cryptos.map(c=>c.cgId).filter(Boolean).join(',');
@@ -3185,9 +3208,9 @@ async function refreshPrices(opt={}){
     }catch(e){ err.push('CoinGecko : '+(e.message==='Failed to fetch'?'pas de connexion ou accès bloqué':e.message)); }
   }
   if(s.eodKey){
-    for(const e of D.etfs){ if(!e.symbol) continue; try{ e.price=await eodPrice(e); e.updated=now; ok++; }catch(x){ err.push(e.symbol+' ('+x.message+')'); } }
+    for(const e of D.etfs){ if(!e.symbol||freeDone.has(e)) continue; try{ e.price=await eodPrice(e); e.updated=now; ok++; }catch(x){ err.push(e.symbol+' ('+x.message+')'); } }
   } else if(s.tdKey){
-    for(const e of D.etfs){
+    for(const e of D.etfs){ if(freeDone.has(e)) continue;
       try{
         const q=new URLSearchParams({symbol:e.symbol,apikey:s.tdKey}); if(e.exchange) q.set('exchange',e.exchange);
         const r=await fetch('https://api.twelvedata.com/price?'+q); const j=await r.json();
@@ -3195,7 +3218,7 @@ async function refreshPrices(opt={}){
       }catch(x){ err.push(e.symbol+' ('+x.message+')'); }
     }
     for(const w of D.watch){ const k=await quote(w.symbol,w.exchange); if(!k.err){ w.price=k.price; w.change=k.change; ok++; } }
-  } else if(D.etfs.length) err.push('ETF : ajoutez une clé EODHD ou Twelve Data');
+  } else { const miss=D.etfs.filter(e=>!freeDone.has(e)); if(miss.length) err.push(miss[0].name+(miss.length>1?` et ${miss.length-1} autre(s)`:'')+' : absent des cours gratuits, choisis-le dans la liste ou ajoute une clé'); }
   if(D.pxDate!==today()&&(s.eodKey||s.tdKey||s.cgKey)){ save(); await fetchPriceHistory(true); }
   D.lastRefresh={at:now,ok,err:err.slice(0,6)}; save(); render();
   if(!opt.silent||err.length) toast(err.length?(ok?ok+' cours à jour · ':'')+'⚠ '+err[0]+(err.length>1?' (+'+(err.length-1)+')':''):ok+' cours mis à jour ✓');
@@ -3224,9 +3247,9 @@ async function fetchPriceHistory(silent){
       (j.prices||[]).forEach(([t,v])=>{ m[new Date(t).toISOString().slice(0,10)]=v; });
       if(Object.keys(m).length){ D.px['Crypto:'+c.name]={cur:s.currency,p:m}; ok++; } else err.push(c.name);
     }catch(e){ err.push(c.name+' ('+e.message+')'); } }
-  if(s.eodKey){ for(const e of D.etfs){ if(!e.symbol||!(+e.qty)) continue;
+  if(s.eodKey){ for(const e of D.etfs){ if(!e.symbol||!(+e.qty)||e.src==='gratuit') continue;
     try{ D.px['ETF:'+e.name]={cur:e.currency,p:await eodHistory(e)}; ok++; }catch(x){ err.push(e.symbol+' ('+x.message+')'); } } }
-  else if(s.tdKey){ for(const e of D.etfs){ if(!e.symbol||!(+e.qty)) continue;
+  else if(s.tdKey){ for(const e of D.etfs){ if(!e.symbol||!(+e.qty)||e.src==='gratuit') continue;
     try{ const q=new URLSearchParams({symbol:e.symbol,interval:'1day',outputsize:'1300',apikey:s.tdKey}); if(e.exchange) q.set('exchange',e.exchange);
       const r=await fetch('https://api.twelvedata.com/time_series?'+q); const j=await r.json();
       if(!j.values) throw new Error(j.message||'introuvable'); const m={};
@@ -3356,7 +3379,7 @@ if(FIRST_RUN) showWelcome();
 render();
 refreshFx().then(()=>{ D.fxCache={...FX}; if(!D.isDemo&&!FIRST_RUN&&!D.history.length&&!D.demoHistory){ D.history=demoHistory(); D.demoHistory=true; } else if(D.history.some(h=>h.demo&&!h.h)){ D.history=demoHistory().concat(D.history.filter(h=>!h.demo&&h.date>=today())); } save(); render(); });
 initCloud();
-setTimeout(()=>{ const s=D.settings; if(FIRST_RUN||D.isDemo||!(s.cgKey||s.eodKey||s.tdKey||D.cryptos.length)) return; let last=0; try{ last=+localStorage.getItem(KEY+'.lastAuto')||0; }catch(e){} if(Date.now()-last<3600e3) return; try{ localStorage.setItem(KEY+'.lastAuto',Date.now()); }catch(e){} refreshPrices({silent:true}); },1500);
+setTimeout(()=>{ const s=D.settings; if(FIRST_RUN||D.isDemo||!(s.cgKey||s.eodKey||s.tdKey||D.cryptos.length||D.etfs.length)) return; let last=0; try{ last=+localStorage.getItem(KEY+'.lastAuto')||0; }catch(e){} if(Date.now()-last<3600e3) return; try{ localStorage.setItem(KEY+'.lastAuto',Date.now()); }catch(e){} refreshPrices({silent:true}); },1500);
 </script>
 </body>
 </html>
