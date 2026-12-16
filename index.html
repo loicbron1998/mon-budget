@@ -762,7 +762,13 @@ function carryOut(mk){ const P=periods(), i=P.findIndex((p,j)=>p.carry&&j>0&&P[j
 function monthIncome(mk){ const r=monthIncomeBase(mk), f=carryIn(mk); if(f){ const v=monthSolde(f); r.items.push({l:'Report de '+monthName(f,true),v,carry:true}); r.total+=v; } return r; }
 /* Deux graphiques de dépenses : 1) montants non cumulés selon la période (Tout / 6 mois / 1 mois) + moyenne ;
    2) dépenses cumulées jour après jour, une courbe par mois, pour comparer un mois à l'autre */
-const EXP_PER=[['all','Tout'],['6','6 mois'],['1','1 mois']];
+const EXP_PER=[['all','Tout'],['6','6 mois'],['1','1 mois'],['w','Semaine']];
+let expWk=null; // lundi de la semaine affichée
+function monday(d){ const t=new Date(d+'T12:00:00Z'), w=(t.getUTCDay()+6)%7; return addDays(d,-w); }
+function daySpend(d,cat){ // dépenses d'un jour (charges fixes du mois le jour de paie)
+  let v=[...D.tx,...D.extra].filter(t=>t.date===d&&(!cat||(t.category||'Autre')===cat)).reduce((a,t)=>a+(+t.amount||0),0);
+  const mk=perMk(d); if(perBounds(mk)[0]===d) v+=cat?((monthTotals(mk,{cat})[cat]||0)-(monthTotals(mk,{cat,variableOnly:true})[cat]||0)):sumObj(monthTotals(mk))-sumObj(monthTotals(mk,{variableOnly:true}));
+  return v; }
 let expPer='all'; try{ expPer=localStorage.getItem(KEY+'.eper')||'all'; }catch(e){} if(!EXP_PER.some(x=>x[0]===expPer)) expPer='all';
 let sheetCharts=[]; function clearSheetCharts(){ sheetCharts.forEach(c=>{ try{ c.destroy(); }catch(e){} }); sheetCharts=[]; }
 function perBounds(mk){ const P=periods().filter(p=>p.mk===mk); return P.length?[P[0].start,P[P.length-1].end]:[mk+'-01',lastDay(mk)]; }
@@ -786,6 +792,25 @@ function expCharts(host,{mk,cat,col,sheet,onSel,showInc}){
     const seg=document.createElement('div'); seg.className='seg'; seg.style.margin='0 0 10px';
     EXP_PER.forEach(([k,l])=>{ const b=document.createElement('button'); b.textContent=l; if(k===expPer) b.className='on'; b.onclick=e=>{ e.stopPropagation(); expPer=k; try{localStorage.setItem(KEY+'.eper',k)}catch(x){} draw1(); }; seg.appendChild(b); });
     g1.appendChild(seg); const [bx,cv]=chartBox(); bx.style.height='190px'; g1.appendChild(bx); const info=document.createElement('div'); g1.appendChild(info);
+    if(expPer==='w'){ const [pa,pb]=perBounds(mk); if(!expWk||monday(expWk)!==expWk) expWk=null;
+      if(!expWk||expWk>pb||addDays(expWk,6)<pa) expWk=monday(mk===cur&&t0>=pa&&t0<=pb?t0:(pb<t0?pb:t0));
+      const days=[...Array(7)].map((_,i)=>addDays(expWk,i)), vals=days.map(d=>d<=t0?Math.round(daySpend(d,cat)*100)/100:null), pv=[...Array(7)].map((_,i)=>daySpend(addDays(expWk,i-7),cat));
+      const el=vals.filter(v=>v!=null), tot=el.reduce((a,v)=>a+v,0), ptot=pv.reduce((a,v)=>a+v,0), avg=el.length?tot/el.length:0;
+      const nav=document.createElement('div'); nav.className='csmon'; nav.style.marginBottom='10px';
+      const fD=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-CH',{day:'numeric',month:'short'});
+      nav.innerHTML=`<button aria-label="Semaine précédente">‹</button><b style="font-size:14px">${fD(days[0])} – ${fD(days[6])}</b><button aria-label="Semaine suivante" ${days[6]>=t0?'disabled':''}>›</button>`;
+      const [bp,bn]=nav.querySelectorAll('button'); bp.onclick=()=>{ expWk=addDays(expWk,-7); draw1(); }; bn.onclick=()=>{ if(days[6]<t0){ expWk=addDays(expWk,7); draw1(); } };
+      g1.insertBefore(nav,bx);
+      mount(cv,{type:'bar',data:{labels:days.map(d=>new Date(d+'T12:00:00').toLocaleDateString('fr-CH',{weekday:'short',day:'numeric'})),datasets:[
+          {label:cat||'Dépenses',data:vals,backgroundColor:days.map(d=>d===t0?col:col+'bb'),borderRadius:6,maxBarThickness:30},
+          {type:'line',label:'Semaine d\'avant',data:pv.map(v=>Math.round(v*100)/100),borderColor:css('--muted'),borderWidth:1.5,pointRadius:2,tension:.25,fill:false},
+          {type:'line',label:'Moyenne / jour',data:days.map(()=>Math.round(avg*100)/100),borderColor:css('--muted'),borderDash:[6,5],pointRadius:0,borderWidth:1.5,fill:false}]},
+        options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:tip,scales:{x:{grid:{display:false},ticks:{maxRotation:0}},y:yk}}});
+      const d=tot-ptot;
+      info.innerHTML=`<p class="note" style="margin:4px 0 6px">Dépenses de chaque jour de la semaine · trait gris : même jour la semaine d'avant · pointillés : moyenne par jour. Les charges fixes comptent le jour de paie.</p>
+        <div class="kv"><span>Moyenne / jour</span><b>${money(avg,2)}</b></div><div class="kv"><span>Semaine d'avant</span><b>${money(ptot)}</b></div>
+        <div class="kv"><span><b>Total de la semaine</b></span><b>${money(tot)}${Math.abs(d)>=1?` <small class="${d>0?'neg':'pos'}">${d>0?'▲ +':'▼ −'}${money(Math.abs(d))}</small>`:''}</b></div>`;
+      return; }
     if(expPer==='1'){ const S=dailySpend(mk,cat), el=S.days.filter(d=>d<=t0).length||S.days.length, tot=S.vals.reduce((x,v)=>x+v,0), avg=tot/el;
       mount(cv,{type:'bar',data:{labels:S.days.map(d=>new Date(d+'T12:00:00').toLocaleDateString('fr-CH',{day:'numeric',month:'short'})),datasets:[
           {label:cat||'Dépenses',data:S.vals.map((v,i)=>S.days[i]<=t0?Math.round(v*100)/100:null),backgroundColor:col+'cc',borderRadius:4,maxBarThickness:14},
